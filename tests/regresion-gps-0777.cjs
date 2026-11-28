@@ -21,7 +21,17 @@ async function run(){
  const page=await browser.newPage({viewport:{width:400,height:850},locale:'es-AR',timezoneId:'America/Argentina/Buenos_Aires'});
  const jsErrors=[];
  page.on('pageerror',e=>{jsErrors.push(String(e));});
- await page.goto(origin+'/77',{waitUntil:'load',timeout:45000});
+ for(const v of ['/74','/76']){
+   await page.goto(origin+v,{waitUntil:'load',timeout:45000});
+   await page.waitForTimeout(250);
+   await page.locator('#navMobile0732 a[data-tab="gps"]').click();
+   await page.waitForTimeout(80);
+   console.log('Comparativa '+v+' '+JSON.stringify(await page.evaluate(()=>{
+    const p=document.getElementById('autoPanel0728'),b=document.getElementById('autoStart0728'),manual=document.getElementById('cartelesManual0733'),tools=document.getElementById('herramientasPanel0742');
+    return {gpParent:p?.parentElement?.id, gpAncestors:(()=>{let n=p,a=[];while(n&&a.length<7){a.push(n.tagName+'#'+n.id);n=n.parentElement}return a})(),visible:!!p&&!!p.getClientRects().length&&getComputedStyle(p).display!=='none',startVisible:!!b&&!!b.getClientRects().length,tools:!!tools,manual:!!manual,manualParent:manual?.parentElement?.id};
+   })));
+  }
+  await page.goto(origin+'/77',{waitUntil:'load',timeout:45000});
  await page.waitForTimeout(650);
  for(const tab of ['servicio','dotacion','gps','bases','velocidades','estadisticas','informe','mas','gps']){
   const nav=page.locator('#navMobile0732 a[data-tab="'+tab+'"]');
@@ -38,7 +48,7 @@ async function run(){
       startVisible:!!b && getComputedStyle(b).display!=='none'&&!!b.getClientRects().length,
       close:!!document.getElementById('autoClose0728'),backup:!!document.getElementById('autoBackup0728'),
       recovery:!!window.AuditoriaRescateGPS0777,cartel:!!window.AuditoriaCarteles0776,
-      manualInTools:!!document.getElementById('herramientasPanel0742')?.contains(document.getElementById('cartelesManual0733'))
+      manualInTools:!!document.getElementById('herramientasPanel0742')?.contains(document.getElementById('cartelesManual0733')), manualParent:document.getElementById('cartelesManual0733')?.parentElement?.id, toolsExists:!!document.getElementById('herramientasPanel0742')
     };
    });
    console.log('Estado GPS '+JSON.stringify(data));
