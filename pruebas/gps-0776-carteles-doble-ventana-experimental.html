@@ -892,7 +892,10 @@ function parseBulletin079(rows,source){
  const dayRE=/\b(\d{1,2}\/\d{1,2}\/\d{2,4})\b/;
  const normpk=t=>{const m=String(t).match(/(\d{1,2})\s*[\/.,]\s*(\d{3})/);return m?m[1].padStart(2,'0')+'/'+m[2]:''};
  const pkMeters=t=>{const m=String(t).match(/^(\d{2})\/(\d{3})$/);return m?(+m[1]*1000 + +m[2]):NaN};
- const isSectionEnd=t=>/^ESTACI[OÓ]N\s+CIUDAD UNIVERSITARIA\s*:/i.test(t);
+ // Terminar exclusivamente la tabla de precauciones antes de la tabla independiente
+ // de cuadrillas, cuya numeración comienza nuevamente en 1. No convertir tareas
+ // ni instrucciones de servicio en alertas GPS.
+ const isSectionEnd=t=>/^(?:UBICACI[OÓ]N\s+DE\s+LAS\s+CUADRILLAS\b|ESTACI[OÓ]N\s+CIUDAD UNIVERSITARIA\s*:)/i.test(t);
  const isHeading=t=>/^(?:V[IÍ]A\s+(?:ASCENDENTE|DESCENDENTE)|PROGRESIVA|VELOCIDAD|PER[IÍ]ODO|N[°º]|ESTACI[OÓ]N\s+CIUDAD UNIVERSITARIA)/i.test(t);
  const plain=t=>clean079(String(t||'').replace(speedRE,' ').replace(dayRE,' ').replace(/\bNuevo\s+aviso\b/gi,' ').replace(/\bNuevo\b|\baviso\b/gi,' ').replace(/^\s*[·.,;: -]+|[·.,;: -]+\s*$/g,''));
  const sections={ascendente:[],descendente:[]};
