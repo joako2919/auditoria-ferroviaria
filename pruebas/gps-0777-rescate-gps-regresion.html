@@ -5146,7 +5146,22 @@ else{ui();tick();setInterval(tick,1200);}
    Recupera el panel original, sin recrear botones ni tocar bases locales. */
 (function(){
  'use strict';
+ function reubicarSoloControles(){
+  const herramientas=document.getElementById('herramientasPanel0742');
+  const manual=document.getElementById('cartelAuto0762');
+  const gps=document.getElementById('autoPanel0728');
+  if(!herramientas||!manual||!gps||manual.contains(gps)||herramientas.contains(manual))return;
+  let acordeon=document.getElementById('cartelesHerramientas0776');
+  if(!acordeon){
+   acordeon=document.createElement('details');
+   acordeon.id='cartelesHerramientas0776';
+   const sum=document.createElement('summary');sum.textContent='Carteles y precauciones · control manual';
+   acordeon.appendChild(sum);herramientas.appendChild(acordeon);
+  }
+  acordeon.appendChild(manual);
+ }
  function restaurarGPS(){
+  reubicarSoloControles();
   const body=document.body,root=document.querySelector('main.wrap'),gps=document.getElementById('autoPanel0728');
   if(!body||!root||!gps)return;
   // Nunca permitir que otros módulos se lleven el panel de inicio GPS a otro acordeón.
