@@ -30,3 +30,28 @@ La fecha y el sentido también deben continuar filtrándose; no se trata de ofre
 - Conservar H-21, el cálculo de diferencias de marcha y la separación de auditorías por fecha/servicio; comprobar regresiones de cartelería GPS, boletines y reportes.
 
 **Punto de continuidad:** estudiar un selector de servicios anteriores con confirmación explícita y desplegable pequeño, implementar en rama experimental, probar regresiones y validar a bordo. No atribuir la mejora a 0.7.76 hasta que se publique y confirme.
+
+## Ampliación funcional solicitada el 28/11/2026: tren demorado + tren especial serie 200
+
+### Tren regular anterior con posible demora
+- Ofrecer selección de servicios anteriores al reloj actual, incluido 3070 al esperar en Boulogne Sur Mer mientras el selector proponía 3072. Mantener servicios próximos como acceso rápido y disponer de buscador/lista de todos los servicios H-21 que pasan por la estación, fecha y sentido.
+- Al seleccionar un tren anterior, mostrar su **desfase teórico respecto del reloj actual** («H-21 pasó hace X min»). **NO confundir** ese desfase con un evento de paso/llegada real medido. Confirmar demora real al registrar arribo, paso o partida con hora observada; desde esa primera marca calcular `real − H21` y representar el color.
+- Codificación actualmente implementada en `classify076` y en leyenda del gráfico: celeste para adelanto, verde para diferencias 0 a +180 segundos, naranja de +181 a +300 segundos, rojo para más de +300 segundos. Violeta es un **resalte de alerta histórica registrada**, no una demora arbitraria; conservar compatibilidad con gráfica 0.7.74 y revisar umbrales/leyendas redundantes, sin redefinir colores sin acuerdo.
+- Mostrar la condición previa de potencial atraso en un distintivo separado o neutro («horario teórico ya transcurrido / demora por confirmar»), evitando falsear marcas y color de circulación. Tras primera observación, actualizar clasificación desde el evento realmente medido.
+
+### Servicios especiales numerados en la serie 200
+- Disponer de opción **«Tren especial»** con campo explícito para ingresar número e indicar sentido/estación/destino, sin depender de que el servicio aparezca en H-21.
+- Reglas de numeración aportadas por inspector: **202, 204, 206, 208, 210... = pares, vía descendente hacia Retiro**; **201, 203, 205, 207... = impares, vía ascendente** (hacia Villa Rosa). No corregir automáticamente el sentido sin informar y validar; evitar confundir números con trenes regulares, usar un identificador de auditoría único por fecha+servicio+origen.
+- Estos especiales pueden disponerse operativamente para equilibrar formaciones/frecuencias; el sistema debe admitir su aparición eventual sin inventar horarios teóricos.
+- **Punto crítico:** si el tren especial NO tiene horario de referencia validado, registrar tiempos reales y observaciones, dejando diferencias contra H-21 como «sin horario teórico» (gris/sin cotejo), **no cero ni demora calculada**. Si se ingresa un horario extraordinario oficial documentado, guardar su procedencia y usarlo como referencia diferenciada, no como H-21.
+- Preservar dotación, auditoría manual/GPS, precauciones y cartelería, historial e informes para trenes especiales, sin publicar información reservada en GitHub o Pages.
+
+### Regresión adicional antes de publicar
+1. Tren 3070, sábado 28/11, Boulogne Sur Mer, sentido descendente: habilitado aunque haya pasado su hora teórica y 3072 sea próximo.
+2. Validar desviación temporal por reloj **sin** imputar automáticamente llegada real o alerta roja; registrar demora real al observar evento y aplicar umbrales 0–180 / 181–300 / >300 segundos y alerta violeta solo si corresponde.
+3. Seleccionar tren especial 202 en descendente y 201 en ascendente; validar 204/203 y destinos reales elegidos, sin permitir duplicidad de registros por la misma auditoría.
+4. Para especial sin horario documentado, registrar datos reales sin presentar demora H-21 inventada.
+5. Para especial con orden/horario extraordinario autorizado, comparar contra esa referencia claramente identificada y mantener trazabilidad de fuente.
+6. Asegurar persistencia al cambiar entre Servicio → Dotación → GPS → Velocidades → Informe → Estadísticas. No alterar registros de otras auditorías ni bases locales; mantener estable 0.7.22 intacta.
+
+**Situación:** requisitos agregados a bitácora. Sin implementación aún; se trabajará en rama experimental y se publicará solo tras regresión y verificación en celular.
