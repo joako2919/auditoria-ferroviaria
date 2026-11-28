@@ -1,0 +1,27 @@
+name: Regresion carteles y techo 0778 (solo pruebas)
+on:
+  push:
+    branches:
+      - prueba-rescate-gps-0778-20261128
+    paths:
+      - 'pruebas/gps-0778-carteles-techo-pk-experimental.html'
+      - 'tests/regresion-carteles-techo-0778.cjs'
+      - '.github/workflows/regresion-gps-0778.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  chromium:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Instalar navegador de pruebas
+        run: |
+          npm install --no-save playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Navegacion GPS y regresiones sinteticas sin datos reales
+        run: node tests/regresion-carteles-techo-0778.cjs
