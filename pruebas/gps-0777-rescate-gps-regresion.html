@@ -5046,7 +5046,7 @@ const pendientes=new Map();
 function ui(){
  if(el('alertaCartel0776'))return;
  // Mover solo el acordeón manual, nunca un ancestro de los botones GPS.
- const tools=el('herramientasPanel0742'),manual=el('cartelesManual0733');
+ const tools=el('herramientasPanel0742'),manual=el('cartelAuto0762')||el('cartelesManual0733');
  if(tools&&manual&&!tools.contains(manual)){
   const detail=document.createElement('details');detail.id='cartelesHerramientas0776';
   const sum=document.createElement('summary');sum.textContent='Carteles y precauciones · control manual';
