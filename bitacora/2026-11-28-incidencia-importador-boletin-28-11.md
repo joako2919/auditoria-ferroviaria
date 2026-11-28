@@ -19,3 +19,10 @@ La vista previa muestra números descendentes 1, 2, 3 en precauciones y PAN y nu
 6. Conservar intactos respaldos, historial local, confidencialidad y versión estable 0.7.22. Publicar eventual corrección únicamente en rama experimental después de cotejo.
 
 **Para auditoría de hoy:** no forzar guardado ni usar el boletín 27/11 como acreditación de vigencia para 28/11. Cotejar precauciones con documento oficial vigente por vías operativas autorizadas; la funcionalidad automática con boletín 28/11 aún no está habilitada.
+
+## Corrección experimental publicada — 28/11/2026
+- **Documento original revisado:** boletín oficial PDF del sábado 28/11/2026, una página. El encabezado **«UBICACIÓN DE LAS CUADRILLAS DE VÍA, ARTESANOS Y OTROS»** separa una tabla nueva con numeración propia 1–3, posterior a las precauciones 5 ascendentes y 3 descendentes.
+- **Cambio:** el lector de la 0.7.76 interrumpe la extracción de precauciones al llegar a ese encabezado. Archivo `pruebas/gps-0776-carteles-doble-ventana-experimental.html`, `main`, commit `3afb889d14a637537032f1e7b1380658526b23fe`. No altera `index.html` estable ni el PDF.
+- **Regresiones JavaScript con filas representativas:** (1) encabezado de cuadrillas presente → 8 registros, 6 velocidades, 2 PAN, 0 observados, numeración continua y lectura íntegra; (2) sin separador → repetición numérica detectada, lectura no íntegra; (3) número realmente duplicado en precauciones ascendentes → bloqueo conservado. **Las tres pruebas pasaron**.
+- **Pendiente de validación real en el celular:** cargar el PDF original a través de pdf.js, confirmar 8 filas y fecha, inspeccionar vista previa, guardar localmente sólo después del cotejo, confirmar historial conservado y controles GPS sin falsas precauciones. Estas pruebas sintéticas NO equivalen a prueba integral de lectura real en Android.
+- **Datos reservados:** no se subieron bases de dotación, nóminas ni respaldos JSON. Sólo el cambio de código y una descripción no nominativa.
