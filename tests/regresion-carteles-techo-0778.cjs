@@ -76,7 +76,7 @@ async function run(){
     ]));
     window.AuditoriaTechoPK0778.draw();
   });
-  const d=await page.evaluate(()=>{
+  const chartCheck=await page.evaluate(()=>{
     const x=window.AuditoriaTechoPK0778.getData();
     const m=window.AuditoriaTechoPK0778.model(x);
     const f={pk:'31/000',pkAccuracy:390,gpsAccuracy:7,t:Date.now()};
@@ -85,9 +85,9 @@ async function run(){
       diagram:document.getElementById('techoPkSmall0778')?.innerHTML||'',
       candidate:c?{type:c.type,dist:c.dist,impreciso:c.impreciso}:null};
   });
-  check('Rango documental se dibuja completo independiente de GPS',d.ranges===1&&d.visible===1&&d.diagram.includes('stroke-dasharray="10 5"')&&d.diagram.includes('31/480'));
-  check('Aviso temprano a 1.2 km de aviso 800m antes del inicio',d.candidate?.type==='inicio'||d.candidate?.type==='aviso');
-  check('Aviso admite banda de incertidumbre PK sin registrar cartel ausente',d.candidate?.impreciso===true);
+  check('Rango documental se dibuja completo independiente de GPS',chartCheck.ranges===1&&chartCheck.visible===1&&chartCheck.diagram.includes('stroke-dasharray="10 5"')&&chartCheck.diagram.includes('31/480'));
+  check('Aviso temprano a 1.2 km de aviso 800m antes del inicio',chartCheck.candidate?.type==='inicio'||chartCheck.candidate?.type==='aviso');
+  check('Aviso admite banda de incertidumbre PK sin registrar cartel ausente',chartCheck.candidate?.impreciso===true);
   const t=await page.evaluate(()=>{
     const a={id:'PRUEBA-SINTETICA'},f={pk:'31/000',pkAccuracy:390,gpsAccuracy:7,t:Date.now()};
     const calc=(p,unc)=>window.AuditoriaCarteles0776.nextCandidate(a,{...f,pkAccuracy:unc},p);
