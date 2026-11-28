@@ -2,11 +2,11 @@ name: Regresion carteles y techo 0778 (solo pruebas)
 on:
   push:
     branches:
-      - prueba-rescate-gps-0778-20261128
+      - prueba-carteles-techo-0778-20261128
     paths:
       - 'pruebas/gps-0778-carteles-techo-pk-experimental.html'
       - 'tests/regresion-carteles-techo-0778.cjs'
-      - '.github/workflows/regresion-gps-0778.yml'
+      - '.github/workflows/regresion-carteles-techo-0778.yml'
   workflow_dispatch:
 permissions:
   contents: read
