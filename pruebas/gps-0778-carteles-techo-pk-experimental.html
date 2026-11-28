@@ -4249,7 +4249,7 @@ function showGraph(){
 }
 function refreshGraph(){
  if(!full)return;
- plotMarch();plotSpeed();plotTable();lastPaint=Date.now();
+ plotMarch();plotSpeed();plotTable();window.AuditoriaTechoPK0778?.draw?.();lastPaint=Date.now();
 }
 function mountGraph(){
  const shell=create('section','fullGraph0756');shell.hidden=true;shell.setAttribute('role','dialog');shell.setAttribute('aria-modal','true');
@@ -4257,6 +4257,7 @@ function mountGraph(){
  '<p>Panel visual del servicio. Deslizá lateralmente para ver todas las marcas. Los huecos GPS no se rellenan.</p>'+
  '<section class="graphItem0756"><h3>Marcha y H-21</h3><div class="graphX0756"><svg id="marchWide0756" viewBox="0 0 780 470"></svg></div><p id="marchText0756"></p></section>'+
  '<section class="graphItem0756"><h3>Velocidad GPS y límites documentales</h3><div class="graphX0756"><svg id="speedWide0756" viewBox="0 0 1050 420"></svg></div><p id="speedText0756"></p></section>'+
+ '<section class="graphItem0756"><h3>Techo provisorio por PK · referencia documental</h3><div class="graphX0756"><svg id="techoPkWide0778" viewBox="0 0 960 340" role="img" aria-label="Topes de velocidad documental por kilometraje ferroviario"></svg></div><p id="techoPkWideNota0778">Sin cotejo operativo: la ubicación GPS/PK es estimada.</p></section>'+ 
  '<section class="graphItem0756"><h3>Horas y diferencias: minutos:segundos</h3><p id="timesText0756"></p><div class="graphX0756"><table><thead><tr><th>Estación</th><th>Evento estimado</th><th>H-21</th><th>GPS</th><th>Dif. m:ss</th></tr></thead><tbody id="times0756"></tbody></table></div></section>';
  document.body.appendChild(shell);
  q('close0756').onclick=()=>{shell.hidden=true;full=false;document.body.style.overflow=''};
@@ -5120,7 +5121,7 @@ function tick(){
  if(!a||a.state!=='en_curso'){hide();shown='';pendientes.clear();status0778('GPS/carteles: sin auditoría activa. Iniciá una auditoría para evaluar avisos.','warning');return;}
  if(a.id!==lastAudit){shown='';lastAudit=a.id;lastPk=NaN;pendientes.clear();hide();}
  const boletin=typeof vigente080==='function'?vigente080():null;
- const expected=String(a.fecha||'').match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+ const expected=String(a.fecha||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);
  const fechaEsperada=expected?expected[3]+'/'+expected[2]+'/'+expected[1]:null;
  if(!boletin||!fechaEsperada||String(boletin.fecha||'').trim()!==fechaEsperada){
   hide();status0778('Carteles: boletín del día de auditoría no confirmado. Cargá y cotejá el PDF correcto en Bases/Velocidades.','warning');return;
@@ -5226,6 +5227,91 @@ else{ui();tick();setInterval(tick,1200);}
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',montar,{once:true});
  else montar();
+})();
+</script>
+<script id="techoPk0778">
+(function(){
+'use strict';
+const q=id=>document.getElementById(id);
+const m=s=>{const k=/^(\d{1,3})\s*[/+]\s*(\d{1,3})$/.exec(String(s||'').trim());return k?Number(k[1])*1000+Number(k[2]):NaN};
+const pk=n=>Number.isFinite(n)?Math.floor(n/1000)+'/'+String(Math.floor(n%1000)).padStart(3,'0'):'—';
+function getData(){
+ const a=window.AuditoriaGPS0728?.getActive?.();
+ const date=String(a?.fecha||'').match(/^(\d{4})-(\d{2})-(\d{2})$/),day=date?date[3]+'/'+date[2]+'/'+date[1]:null;
+ let history=[];try{history=JSON.parse(localStorage.getItem('audit_bn_bulletins_079')||'[]')}catch(_){}
+ const b=Array.isArray(history)?history.filter(z=>z.fecha===day).at(-1):null;
+ const sentido=a?.direction==='desc'?'descendente':'ascendente';
+ const restrictions=(Array.isArray(b?.registros)?b.registros:[]).filter(z=>z.tipo==='precaucion_velocidad'&&
+    String(z.via||'').toLowerCase()===sentido&&Number(z.velocidad)>0&&Number.isFinite(m(z.inicio))&&Number.isFinite(m(z.fin)))
+   .map(z=>({ini:Math.min(m(z.inicio),m(z.fin)),fin:Math.max(m(z.inicio),m(z.fin)),kmh:Number(z.velocidad)}));
+ let samples=[];try{samples=JSON.parse(localStorage.getItem('auditoria_bn_0732_speed_history_'+a?.id)||'[]')}catch(_){}
+ samples=Array.isArray(samples)?samples:[];
+ return {a,b,day,restrictions,samples};
+}
+function model(d){
+ const r=d.restrictions,s=d.samples;
+ const pts=s.map(z=>({p:m(z.pk),v:Number(z.v),pkAcc:Number(z.pkAccuracy),gpsAcc:Number(z.gpsAccuracy),t:Number(z.t)}))
+    .filter(z=>Number.isFinite(z.p)&&Number.isFinite(z.v));
+ // Mantener zoom kilométrico local para representar incluso cautelas cortas de 51 m.
+ const current=pts.length?pts.at(-1).p:NaN;
+ const nearby=r.find(x=>current>=x.ini-1500&&current<=x.fin+1500);
+ const center=nearby?(nearby.ini+nearby.fin)/2:Number.isFinite(current)?current:r.length?(r[0].ini+r[0].fin)/2:0;
+ const halfSpan=nearby?Math.max(1200,(nearby.fin-nearby.ini)/2+650):2200;
+ const lo=Math.max(0,center-halfSpan),hi=center+halfSpan;
+ const visible=r.filter(x=>x.fin>=lo&&x.ini<=hi);
+ return {pts,r,current,lo,hi,visible};
+}
+function drawTo(svg,note,d){
+ if(!svg)return;
+ const {pts,r,current,lo,hi,visible}=model(d);
+ const W=960,H=340,L=65,R=32,T=57,B=45,top=120;
+ const X=n=>L+(n-lo)/(hi-lo)*(W-L-R),Y=v=>H-B-v/top*(H-T-B);
+ const safe=n=>Number(n).toFixed(1);
+ let out='<rect width="'+W+'" height="'+H+'" fill="white"/>';
+ for(const v of [0,30,60,90,120])out+='<line x1="'+L+'" y1="'+safe(Y(v))+'" x2="'+(W-R)+'" y2="'+safe(Y(v))+'" stroke="#e2e8f0"/>'+
+  '<text x="'+(L-10)+'" y="'+safe(Y(v)+4)+'" text-anchor="end" fill="#334155" font-size="13">'+v+'</text>';
+ for(let i=0;i<=5;i++){const p=lo+(hi-lo)*i/5;out+='<line x1="'+safe(X(p))+'" y1="'+T+'" x2="'+safe(X(p))+'" y2="'+(H-B)+'" stroke="#edf2f7"/>'+
+  '<text x="'+safe(X(p))+'" y="'+(H-12)+'" fill="#344654" font-size="14" text-anchor="middle">'+pk(p)+'</text>'}
+ // La línea marrón procede del PDF; NO se deriva de muestras GPS.
+ for(const z of visible){
+  const x1=Math.max(L,X(z.ini)),x2=Math.min(W-R,X(z.fin)),y=Y(z.kmh);
+  out+='<path d="M'+safe(x1)+' '+safe(y)+' H'+safe(x2)+'" stroke="#80613d" stroke-width="5" stroke-dasharray="10 5" fill="none"/>'+
+   '<circle cx="'+safe(x1)+'" cy="'+safe(y)+'" r="4" fill="#80613d"/><circle cx="'+safe(x2)+'" cy="'+safe(y)+'" r="4" fill="#80613d"/>'+
+   '<text x="'+safe((x1+x2)/2)+'" y="'+safe(Math.max(T+12,y-13))+'" font-size="15" text-anchor="middle" fill="#80613d">'+z.kmh+' km/h · '+pk(z.ini)+'–'+pk(z.fin)+'</text>';
+ }
+ const sampled=pts.filter(x=>x.p>=lo&&x.p<=hi);
+ // Puntos y precisión se indican separadamente; no unir ubicaciones imprecisas con línea continua.
+ for(const z of sampled.filter((_,i)=>i%Math.max(1,Math.floor(sampled.length/120))===0)){
+  const accurate=z.pkAcc<=100&&z.gpsAcc<=25;
+  out+='<circle cx="'+safe(X(z.p))+'" cy="'+safe(Y(Math.max(0,Math.min(top,z.v))))+'" r="'+(accurate?2.5:2)+'" fill="'+(accurate?'#087f91':'#9ba6ae')+'" opacity=".8"/>';
+ }
+ if(Number.isFinite(current)&&current>=lo&&current<=hi)
+  out+='<line x1="'+safe(X(current))+'" y1="'+T+'" x2="'+safe(X(current))+'" y2="'+(H-B)+'" stroke="#0e7490" stroke-width="2" stroke-dasharray="3 5"/>';
+ out+='<text x="'+L+'" y="27" font-size="15" fill="#334155">Marrón: techo del boletín por PK  ·  puntos grises: GPS/PK impreciso  ·  turquesa: lecturas con precisión básica</text>';
+ svg.innerHTML=out;
+ if(note)note.textContent=d.b?
+ 'Documento del '+d.day+' · '+r.length+' precauciones de velocidad del sentido seleccionado. Ventana PK '+pk(lo)+'–'+pk(hi)+
+ ' · '+sampled.length+' muestras ubicadas, '+sampled.filter(z=>z.pkAcc<=100&&z.gpsAcc<=25).length+' con precisión básica. El gráfico NO certifica excedentes ni existencia física de carteles.' :
+ 'Sin boletín guardado de la misma fecha de auditoría. No se dibujan límites provisorios; comprobar documentación oficial.';
+}
+function draw(){
+ const d=getData();
+ drawTo(q('techoPkWide0778'),q('techoPkWideNota0778'),d);
+ drawTo(q('techoPkSmall0778'),q('techoPkSmallNota0778'),d);
+}
+function mount(){
+ const graph=q('speedChart0732');
+ if(graph&&!q('techoPkSmall0778')){
+  const wrapper=document.createElement('div');wrapper.id='techoPkCard0778';
+  wrapper.style.cssText='border:1px solid #d1dde3;border-radius:12px;padding:8px;margin-top:12px;background:white;overflow:auto';
+  wrapper.innerHTML='<b>Techo provisorio según boletín · por PK</b><svg id="techoPkSmall0778" viewBox="0 0 960 340" style="width:100%;min-width:580px" role="img" aria-label="Rangos documentales por PK"></svg><p id="techoPkSmallNota0778" style="font-size:12px"></p>';
+  graph.closest('details')?.after(wrapper);
+ }
+ draw();
+ setInterval(draw,4500);
+}
+window.AuditoriaTechoPK0778={getData,model,draw};
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
 })();
 </script>
 </body></html>
