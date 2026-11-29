@@ -6,7 +6,7 @@ on:
     paths:
       - 'pruebas/gps-0779-sentido-unificado-experimental.html'
       - 'tests/regresion-sentido-0779.cjs'
-      - '.github/workflows/regresion-carteles-techo-0779.yml'
+      - '.github/workflows/regresion-sentido-0779.yml'
   workflow_dispatch:
 permissions:
   contents: read
