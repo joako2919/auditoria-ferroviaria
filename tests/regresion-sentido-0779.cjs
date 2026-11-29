@@ -47,7 +47,7 @@ async function run(){
     {inicio:'31/480',fin:'32/200',velocidad:30,via:'ascendente',_fuente:'PDF 28/11/2026'},
     {inicio:'29/000',fin:'21/340',velocidad:60,via:'descendente',_fuente:'PDF 28/11/2026'}
    ];
-   const candidate=window.AuditoriaCarteles0776.nextCandidate(a,{pk:'28/000',pkAccuracy:170,gpsAccuracy:4,t:Date.now()},28000);
+   const candidate=window.AuditoriaCarteles0776.nextCandidate(a,{pk:'29/550',pkAccuracy:170,gpsAccuracy:4,t:Date.now()},29550);
    const first=window.AuditoriaGPS0728.stations.find(x=>/grand bourg/i.test(x.name));
    const second=window.AuditoriaGPS0728.stations.find(x=>/pablo nogu/i.test(x.name));
    window.AuditoriaGPS0728.processSample({lat:first.lat,lon:first.lon,accuracy:4,speed:0,time:Date.now()+1000});
