@@ -38,6 +38,10 @@ async function run(){
     id:'BN-PRUEBA-3112',state:'en_curso',tren:'3112',fecha:'2026-11-28',direction:'desc',
     origen:'Villa Rosa',destino:'Retiro',marked:['Tierras Altas|partida'],lastStation:'Tierras Altas'
   }));
+  localStorage.setItem('auditoria_bn_0728_records',JSON.stringify([
+    {kind:'movimiento076',train:'3112',auditId:'BN-PRUEBA-3112',station:'Villa Rosa',move:'partida',actual:'21:07:23',planned:'21:07:00',diff:23},
+    {kind:'movimiento076',train:'3112',auditId:'BN-PRUEBA-3112',station:'Tierras Altas',move:'partida',actual:'21:31:45',planned:'21:27:00',diff:285}
+  ]));
  });
  await page.reload({waitUntil:'load'});
  await page.evaluate(()=>{document.getElementById('direction076').value='asc';});
@@ -55,12 +59,13 @@ async function run(){
    return {sense:window.AuditoriaCarteles0776.resolveSentido0779(a).dir,
            candidateVia:candidate?.r?.via||'',gpsStatus,existsStations:!!first&&!!second};
  });
+ console.log('3112 scenario '+JSON.stringify(scenario));
  check('3112: sentido guardado descendente prevalece frente a selector ascendente',scenario.sense==='desc');
  check('3112: aviso de via contraria ascendente queda descartado',scenario.candidateVia==='descendente');
  check('3112: GPS no rechaza Grand Bourg por fuera de secuencia',scenario.existsStations&&!/fuera de secuencia|fuera del tramo/i.test(scenario.gpsStatus));
  await page.locator('#navMobile0732 a[data-tab="estadisticas"]').click();
  await page.waitForTimeout(100);
- const chart=await page.locator('#dMarchNote0733').textContent();
+ const chart=await page.locator('#dMarchNote0733').textContent(); console.log('3112 chart note: '+chart);
  check('3112: gráfica de marcha toma dirección descendente',/Villa Rosa/.test(chart||'')&&!/Pablo Nogués → Villa Rosa/.test(chart||''));
  // Paridad contraria debe suspender controles automáticos sin falsear datos.
  const invalid=await page.evaluate(()=>window.AuditoriaCarteles0776.resolveSentido0779({id:'x',tren:'3111',direction:'desc'}).dir);
@@ -115,7 +120,7 @@ async function run(){
     const x=window.AuditoriaTechoPK0778.getData();
     const m=window.AuditoriaTechoPK0778.model(x);
     const f={pk:'31/000',pkAccuracy:390,gpsAccuracy:7,t:Date.now()};
-    const c=window.AuditoriaCarteles0776.nextCandidate({id:'PRUEBA-SINTETICA'},f,31000);
+    const c=window.AuditoriaCarteles0776.nextCandidate({id:'PRUEBA-SINTETICA',tren:'9999',direction:'asc'},f,31000);
     return {ranges:x.restrictions.length, visible:m.visible.length,
       diagram:document.getElementById('techoPkSmall0778')?.innerHTML||'',
       candidate:c?{type:c.type,dist:c.dist,impreciso:c.impreciso}:null};
@@ -124,7 +129,7 @@ async function run(){
   check('Aviso temprano a 1.2 km de aviso 800m antes del inicio',chartCheck.candidate?.type==='inicio'||chartCheck.candidate?.type==='aviso');
   check('Aviso admite banda de incertidumbre PK sin registrar cartel ausente',chartCheck.candidate?.impreciso===true);
   const t=await page.evaluate(()=>{
-    const a={id:'PRUEBA-SINTETICA'},f={pk:'31/000',pkAccuracy:390,gpsAccuracy:7,t:Date.now()};
+    const a={id:'PRUEBA-SINTETICA',tren:'9999',direction:'asc'},f={pk:'31/000',pkAccuracy:390,gpsAccuracy:7,t:Date.now()};
     const calc=(p,unc)=>window.AuditoriaCarteles0776.nextCandidate(a,{...f,pkAccuracy:unc},p);
     return {early:calc(29300,100)?.type||'',approach:calc(30620,100)?.type||'', beyond:calc(33900,100)?.type||''};
   });
