@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Regresión real de navegación GPS y funciones sintéticas (sin datos empresariales).
+/* 0.7.79: regresión real de navegación GPS y funciones sintéticas (sin datos empresariales).
    Ejecutar con Playwright en Chromium: npm install --no-save playwright; npx playwright install chromium */
 'use strict';
 const fs=require('node:fs'),http=require('node:http'),path=require('node:path'),assert=require('node:assert/strict');
