@@ -619,7 +619,7 @@ const H21_REFERENCE_0714={"3107":[{"estacion":"RETIRO","partida":"17:52:00"},{"e
 const STATION_ALIASES_0714={'cdaduniversitaria':'ciudaduniversitaria','adelvalle':'aristobulodelvalle','vcealtemontes':'vicealmirantemontes','asourdeaux':'asourdeaux','cdadvillademayo':'villademayo','cdadlospolvorines':'lospolvorines','cdadingpnogues':'pablonogues','cdadgrandbourg':'grandbourg','cdadtortuguitas':'tortuguitas','malberti':'manuelalberti'};
 function canonStation0714(s){const n=norm076(s);return STATION_ALIASES_0714[n]||n}
 function persist076(){localStorage.setItem(K076,JSON.stringify(records076));draw076()}
-function ordered076(){return document.getElementById('direction076').value==='asc'?ST076:ST076.slice().reverse()}
+function ordered076(){const a=window.AuditoriaGPS0728?.getActive?.();const dir=['asc','desc'].includes(a?.direction)?a.direction:document.getElementById('direction076').value;return dir==='asc'?ST076:ST076.slice().reverse()}
 function updateStations076(){if(typeof updateGpsSuggestions0714==='function')updateGpsSuggestions0714();const order=ordered076(),sel=document.getElementById('station076');sel.replaceChildren(new Option('Buscar estación…',''),...order.map(x=>new Option(x,x)));let idx=order.indexOf(selected076);if(idx<0)idx=0;const candidates=order.slice(Math.max(0,idx-1),Math.min(order.length,idx+3));document.getElementById('near076').innerHTML=candidates.map(x=>'<button type="button" class="light" onclick="chooseStation076('+JSON.stringify(x).replace(/"/g,'&quot;')+')">'+esc(x)+'</button>').join('');sel.value=selected076||''}
 function chooseStation076(x){if(!x)return;selected076=x;document.getElementById('station076').value=x;document.getElementById('lugar').value=x;document.getElementById('novLugar').value=x;updateStations076()}
 function norm076(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'')}
@@ -1197,7 +1197,7 @@ window.addEventListener('load',()=>{updateGpsSuggestions0714();setTimeout(()=>{i
 })();
 </script>
 <script>
-/* 0.7.16: diagrama horario-estaciones. No modifica registros ni claves locales. */
+/* 0.8.1: diagrama teórico punteado y real por colores desde 0.7.81, con etiquetas muestreadas. No modifica datos. */
 (function(){
  const oldDraw=window.draw076;
  const graph=document.getElementById('graph076');
@@ -1205,7 +1205,7 @@ window.addEventListener('load',()=>{updateGpsSuggestions0714();setTimeout(()=>{i
  const ns='http://www.w3.org/2000/svg';
  const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const time=t=>{const n=((Math.round(t)%86400)+86400)%86400;return String(Math.floor(n/3600)).padStart(2,'0')+':'+String(Math.floor(n%3600/60)).padStart(2,'0')};
- const shade=d=>d==null?'#64748b':d<0?'#0284c7':d<180?'#15803d':d<=300?'#c2410c':'#dc2626';
+ const shade=d=>d==null?'#64748b':d<0?'#159ad1':d<=180?'#21864a':d<=300?'#e87922':'#d32626';
  function draw(){
   const train=document.getElementById('tren').value.trim(),stations=ordered076();
   const sched=Array.isArray(schedules076[train])?schedules076[train]:[];
@@ -1216,28 +1216,51 @@ window.addEventListener('load',()=>{updateGpsSuggestions0714();setTimeout(()=>{i
   const auditId=window.AuditoriaGPS0728?.getActive?.()?.id||null;
   const observed=records076.filter(r=>auditId&&r.auditId===auditId&&r.kind==='movimiento076'&&r.train===train&&stations.some(st=>canonStation0714(st)===canonStation0714(r.station)))
    .map(r=>({...r,t:secs076(r.actual),station:stations.find(st=>canonStation0714(st)===canonStation0714(r.station))})).filter(r=>r.t!==null).sort((a,b)=>(a.time||0)-(b.time||0));
+   // 0.7.81: usar horario teórico guardado en el mismo movimiento cuando
+   // el horario H21 separado no tenga ese movimiento.
+   for(const r of observed){
+    const t=secs076(r.planned);
+    if(t!==null&&!theoretical.some(p=>p.station===r.station&&p.move===r.move))
+     theoretical.push({station:r.station,move:r.move,t,source:'registro'});
+   }
+   theoretical.sort((a,b)=>stations.indexOf(a.station)-stations.indexOf(b.station)||
+    ['llegada','paso','partida'].indexOf(a.move)-['llegada','paso','partida'].indexOf(b.move));
    // Desplegar horas tras medianoche (24:00 = 86400 s), sin alterar las horas guardadas.
    let offset=0,previous=null;
    for(const r of theoretical){const raw=r.t;if(previous!==null&&raw+offset<previous-43200)offset+=86400;r.t=raw+offset;previous=r.t;}
    for(const r of observed){const ref=theoretical.find(x=>x.station===r.station);if(ref){const options=[r.t-86400,r.t,r.t+86400];r.t=options.reduce((best,v)=>Math.abs(v-ref.t)<Math.abs(best-ref.t)?v:best,options[0]);}}
    const all=[...theoretical.map(r=>r.t),...observed.map(r=>r.t)];
-  graph.setAttribute('viewBox','0 0 1120 730');graph.setAttribute('aria-label','Diagrama de hilos: horario en eje horizontal, 23 estaciones en eje vertical');
+  graph.setAttribute('viewBox','0 0 1120 795');graph.setAttribute('aria-label','Diagrama de hilos: horario en eje horizontal, 23 estaciones en eje vertical');
   if(!all.length){graph.innerHTML='<text x="20" y="40" fill="#555" font-size="20">Cargá horarios H21 o registrá movimientos para visualizar la marcha.</text>';legend.textContent='Sin datos horarios para graficar.';return;}
-  const left=215,right=1090,top=38,bottom=665;
+  const left=215,right=1090,top=178,bottom=729;
   let lo=Math.floor((Math.min(...all)-300)/300)*300,hi=Math.ceil((Math.max(...all)+300)/300)*300;
   if(hi-lo<900)hi=lo+900;
   const x=t=>left+(t-lo)/(hi-lo)*(right-left),y=st=>top+stations.indexOf(st)/(stations.length-1)*(bottom-top);
-  const parts=['<rect width="1120" height="730" fill="white"/>'];
+  const parts=['<rect width="1120" height="795" fill="white"/>'];
   const step=(hi-lo)/300>22?600:300;
-  for(let t=Math.ceil(lo/step)*step;t<=hi;t+=step){const px=x(t);parts.push(`<line x1="${px}" y1="${top}" x2="${px}" y2="${bottom}" stroke="#dbe1e7"/><text x="${px}" y="${bottom+23}" text-anchor="middle" font-size="13" fill="#334155">${time(t)}</text>`);}
+  for(let t=Math.ceil(lo/step)*step;t<=hi;t+=step){const px=x(t);parts.push(`<line x1="${px}" y1="${top}" x2="${px}" y2="${bottom}" stroke="#dbe1e7"/><text x="${px}" y="${top-7}" text-anchor="middle" font-size="13" fill="#334155">${time(t)}</text>`);}
   stations.forEach((st,i)=>{const yy=y(st);parts.push(`<line x1="${left}" y1="${yy}" x2="${right}" y2="${yy}" stroke="#edf0f4"/><text x="${left-9}" y="${yy+4}" text-anchor="end" font-size="13" fill="#253246">${E(st)}</text>`);});
-  parts.push(`<line x1="${left}" y1="${top}" x2="${left}" y2="${bottom}" stroke="#64748b"/><line x1="${left}" y1="${bottom}" x2="${right}" y2="${bottom}" stroke="#64748b"/><text x="${(left+right)/2}" y="720" text-anchor="middle" font-size="17" fill="#253246">Hora de circulación (HH:MM)</text>`);
+  parts.push(`<line x1="${left}" y1="${top}" x2="${left}" y2="${bottom}" stroke="#64748b"/><line x1="${left}" y1="${bottom}" x2="${right}" y2="${bottom}" stroke="#64748b"/><text x="${(left+right)/2}" y="777" text-anchor="middle" font-size="17" fill="#253246">Hora de circulación (HH:MM)</text>`);
   const drawSegments=(data,paint,dashed)=>{for(let i=1;i<data.length;i++){const a=data[i-1],b=data[i];const ia=stations.indexOf(a.station),ib=stations.indexOf(b.station);if(ia<0||ib<0||ib<ia||ib-ia>1)continue;parts.push(`<line x1="${x(a.t).toFixed(1)}" y1="${y(a.station).toFixed(1)}" x2="${x(b.t).toFixed(1)}" y2="${y(b.station).toFixed(1)}" stroke="${paint(b)}" stroke-width="${dashed?2.5:4}" ${dashed?'stroke-dasharray="8 5"':''}/>`);}};
+  // Etiquetas superiores: H21 neutro; GPS con color del estado y hora exacta.
+  parts.push('<text x="14" y="27" font-size="17" font-weight="700" fill="#334155">REAL GPS</text><text x="14" y="110" font-size="16" fill="#334155">H21 teórico</text>');
+  const planLabels=new Map();
+  theoretical.forEach(r=>{if(!planLabels.has(r.station)||r.move==='partida')planLabels.set(r.station,r)});
+  [...planLabels.values()].filter((r,k,all)=>k===0||k===all.length-1||k%Math.max(1,Math.ceil(all.length/8))===0).forEach((r,k)=>parts.push(
+    '<text x="'+x(r.t).toFixed(1)+'" y="'+(107+(k%3)*20)+'" text-anchor="middle" font-size="14" fill="#334155">'+time(r.t)+'</text>'
+  ));
+  const realLabels=new Map();
+  observed.forEach(r=>{if(!realLabels.has(r.station)||r.move==='partida')realLabels.set(r.station,r)});
+  [...realLabels.values()].filter((r,k,all)=>k===0||k===all.length-1||k%Math.max(1,Math.ceil(all.length/8))===0).forEach((r,k)=>{
+    const px=x(r.t).toFixed(1),c=shade(r.diff),yy=27+(k%3)*23;
+    parts.push('<line x1="'+px+'" y1="78" x2="'+px+'" y2="'+(y(r.station)-7).toFixed(1)+'" stroke="'+c+'" stroke-width="1" stroke-dasharray="3 7" opacity=".23"/>');
+    parts.push('<text x="'+px+'" y="'+yy+'" text-anchor="middle" font-weight="700" font-size="15" fill="'+c+'">'+E(r.actual||time(r.t))+'</text>');
+  });
   drawSegments(theoretical,()=> '#64748b',true);
   drawSegments(observed,r=>shade(r.diff),false);
   for(const r of observed)parts.push(`<circle cx="${x(r.t).toFixed(1)}" cy="${y(r.station).toFixed(1)}" r="${r.diff>300?6:4}" fill="${shade(r.diff)}" stroke="${r.diff>300?'#7e22ce':'#fff'}" stroke-width="${r.diff>300?3:1}"><title>${E(r.station)} · ${E(r.move)} · ${E(r.actual)} · ${r.diff==null?'sin cotejo':(r.diff>=0?'+':'−')+Math.floor(Math.abs(r.diff)/60)+':'+String(Math.round(Math.abs(r.diff))%60).padStart(2,'0')}</title></circle>`);
   graph.innerHTML=parts.join('');
-  legend.textContent='H21: gris punteado (horario cargado, verificar fuente) · Real: celeste adelantado, verde menor a +3:00, naranja de +3:00 a +5:00, rojo superior a +5:00 (aro violeta histórico).  Gris: sin cotejo. '+stations.length+' estaciones · '+observed.length+' movimientos de esta auditoría · Violeta: '+observed.filter(r=>r.diff>300).length+'. No se unen estaciones sin registros.';
+  legend.textContent='H21: gris punteado (horario cargado, verificar fuente) · Real: celeste adelantado, verde menor a +3:00, naranja de +3:00 a +5:00, rojo superior a +5:00 (aro violeta histórico).  Gris: sin cotejo. '+stations.length+' estaciones · '+observed.length+' movimientos de esta auditoría · Violeta: '+observed.filter(r=>r.diff>300).length+'. No se unen estaciones sin registros. Horas superiores muestreadas para evitar superposición.';
  }
  window.draw076=function(){oldDraw();draw()};
  draw();
