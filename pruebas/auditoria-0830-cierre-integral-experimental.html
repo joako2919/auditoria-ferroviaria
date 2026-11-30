@@ -1595,6 +1595,7 @@ const ACTIVE='auditoria_bn_0728_sesion', HISTORY='auditoria_bn_0728_historial';
 const status=$('autoStatus0728'),log=$('autoLog0728'),startButton=$('autoStart0728'),closeButton=$('autoClose0728');
 const read=(k,def)=>{try{return JSON.parse(localStorage.getItem(k))??def}catch(_){return def}};
 let active=read(ACTIVE,null),lastPoint=null,currentCandidate=null,lastIndex=-1,stationInside=null,wasStopped=false,lastGPSAt=0;
+let recoveryNeeded0830=!!(active?.state==='en_curso'&&active?.lastStation),recoveryStation0830=null;
 const rad=Math.PI/180;
 const meters=(a,b)=>{const y=Math.sin((b.lat-a.lat)*rad/2)**2+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin((b.lon-a.lon)*rad/2)**2;return 12742000*Math.atan2(Math.sqrt(y),Math.sqrt(Math.max(0,1-y)))};
 const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -1662,7 +1663,7 @@ function calcSpeed(p){
 }
 function stationRadius(s){return s.name==='Aristóbulo del Valle'?270:135}
 function isTerminal0728(st){return !!(active?.destino&&norm(st?.name)===norm(active.destino))}
-function resetGPSDetection0728(){lastPoint=null;currentCandidate=null;stationInside=null;wasStopped=false;lastGPSAt=0}
+function resetGPSDetection0728(){lastPoint=null;currentCandidate=null;stationInside=null;wasStopped=false;lastGPSAt=0;recoveryNeeded0830=!!(active?.state==='en_curso'&&active?.lastStation);recoveryStation0830=null}
 function quality(st,p,d){
  const extra=st.name==='Aristóbulo del Valle'?' · zona larga/túnel, verificar hora':'';
  return 'Hora GPS estimada · distancia '+Math.round(d)+' m · precisión ±'+Math.round(p.accuracy)+' m'+extra;
@@ -1672,7 +1673,7 @@ function processSample(raw){
  const p={lat:Number(raw.lat),lon:Number(raw.lon),accuracy:Number(raw.accuracy),speed:raw.speed==null?null:Number(raw.speed),time:Number(raw.time)};
  if(!Number.isFinite(p.lat)||!Number.isFinite(p.lon)||!Number.isFinite(p.accuracy)||!Number.isFinite(p.time)||p.time<=lastGPSAt)return;
  // Si hubo corte >25 s, no transferir estado "estaba detenido en estación" al nuevo punto.
- if(lastGPSAt>0&&p.time-lastGPSAt>25000){currentCandidate=null;stationInside=null;wasStopped=false;lastPoint=null;setStatus('GPS recuperado tras interrupción. Se descartan inferencias del intervalo sin lecturas; verificar estaciones y horarios.');}
+ if(lastGPSAt>0&&p.time-lastGPSAt>25000){currentCandidate=null;stationInside=null;wasStopped=false;lastPoint=null;recoveryNeeded0830=!!active.lastStation;recoveryStation0830=null;setStatus('GPS recuperado tras interrupción. No se inventan horas del intervalo sin lecturas; comprobar estaciones omitidas.');}
  lastGPSAt=p.time;
  const speed=calcSpeed(p);
  const refs=STATIONS.map(st=>({...st,d:meters(st,p)})).sort((a,b)=>a.d-b.d);
@@ -1690,7 +1691,28 @@ function processSample(raw){
  const prior=active.lastStation?seq.findIndex(st=>st.name===active.lastStation):-1;
  // Evitar saltos falsos y retorno provocado por geolocalización espuria.
  if(prior>=0 && (i<prior || i>prior+2)){
-   setStatus('GPS incierto: estación '+near.name+' fuera de secuencia. Sin registrar.');currentCandidate=null;lastPoint=p;return;
+   // Nunca retroceder por un salto espurio. Tras corte GPS o recarga,
+   // aceptar un reanclaje ADELANTE solo con dos lecturas válidas cerca
+   // de la misma estación; NO registrar estaciones omitidas ni horarios.
+   const reliable=p.accuracy<=(near.name==='Aristóbulo del Valle'?90:55)&&near.d<=stationRadius(near);
+   if(i<prior||!recoveryNeeded0830||!reliable){
+     recoveryStation0830=null;setStatus('GPS: '+near.name+' fuera de secuencia. Sin asignar movimiento; corregir manualmente si corresponde.');
+     currentCandidate=null;lastPoint=p;return;
+   }
+   if(!recoveryStation0830||recoveryStation0830.name!==near.name||p.time-recoveryStation0830.last>15000){
+     recoveryStation0830={name:near.name,first:p.time,last:p.time,count:1};
+   }else if(p.time-recoveryStation0830.last>=700){
+     recoveryStation0830.count++;recoveryStation0830.last=p.time;
+   }
+   if(recoveryStation0830.count<2||p.time-recoveryStation0830.first<700){
+     setStatus('GPS recuperado: esperando segunda posición coherente en '+near.name+'. No se infieren horarios perdidos.');
+     lastPoint=p;return;
+   }
+   const skipped=i-prior-1;
+   active.lastStation=near.name;saveActive();recoveryNeeded0830=false;recoveryStation0830=null;
+   currentCandidate=null;stationInside=null;wasStopped=false;lastPoint=p;lastIndex=i;
+   setStatus('GPS reanclado en '+near.name+' tras corte. '+skipped+' estación(es) intermedia(s) sin cotejo: revisar y registrar manualmente. No se inventaron movimientos.');
+   return;
  }
  const dynamicLimit=near.name==='Aristóbulo del Valle'?90:55;
  if(p.accuracy>dynamicLimit){
@@ -5642,7 +5664,7 @@ const originalBulletin=typeof window.vigente080==='function'?window.vigente080:n
 function matchingBulletin(items,a,fallback){
  if(!a?.id||!dateAR(a.fecha)||!Array.isArray(items))return fallback||null;
  const candidates=items.filter(b=>b&&String(b.fecha||'').trim()===dateAR(a.fecha));
- return candidates.sort((x,y)=>String(x.importado||'').localeCompare(String(y.importado||''))).at(-1)||fallback||null;
+ return candidates.sort((x,y)=>String(x.importado||'').localeCompare(String(y.importado||''))).at(-1)||null;
 }
 // El boletin usado para alertas y cotejo corresponde a la fecha de ESTA auditoria,
 // no necesariamente al ultimo documento importado para otros servicios.
@@ -5663,10 +5685,11 @@ function snapshot(a,events,moves,samples,bulletinVerified){
  const news=ev.filter(x=>x.kind==='novedad');
  const sorted=(Array.isArray(samples)?samples:[]).filter(x=>Number.isFinite(x?.t)).slice().sort((x,y)=>x.t-y.t);
  let gaps=0,maxGap=0;for(let i=1;i<sorted.length;i++){const gap=sorted[i].t-sorted[i-1].t;if(gap>25000){gaps++;maxGap=Math.max(maxGap,gap);}}
- const cartCounts={visto:0,no_observado:0,no_controlado:0,anomalia:0,sin_verificar:0};
+ const cartCounts={visto:0,faltante:0,no_observado:0,no_controlado:0,anomalia:0,sin_verificar:0};
  for(const c of cart){const result=String(c.result||'');
    if(result==='correcto'||result==='visto')cartCounts.visto++;
-   else if(result==='faltante'||result==='no_observado')cartCounts.no_observado++;
+   else if(result==='faltante')cartCounts.faltante++;
+   else if(result==='no_observado')cartCounts.no_observado++;
    else if(result==='no_controlado')cartCounts.no_controlado++;
    else if(result==='anomalia')cartCounts.anomalia++;
    else cartCounts.sin_verificar++;
@@ -5696,7 +5719,7 @@ function render(){
  ') · adelantos '+data.adelantos+' · demoras '+data.demoras+' · último desvío '+data.ultimoDesfase+'.';
  const c='Novedades '+data.novedades+' · detenciones '+data.detenciones+
  ' · carteles registrados '+data.carteles+' (visto '+data.cartCounts.visto+', no observado '+data.cartCounts.no_observado+
- ', no controlado '+data.cartCounts.no_controlado+', anomalía '+data.cartCounts.anomalia+', sin verificar '+data.cartCounts.sin_verificar+').';
+ ', no controlado '+data.cartCounts.no_controlado+', faltante declarado '+data.cartCounts.faltante+', anomalía '+data.cartCounts.anomalia+', sin verificar '+data.cartCounts.sin_verificar+').';
  const d='GPS velocidad/PK: '+data.muestras+' muestras disponibles; intervalos sin lecturas >25 s: '+data.cortes+
  (data.cortes?' (máximo '+data.maxCorteS+' s)':'')+'.';
  const e='Boletín: '+(data.bulletinVerified?'cotejo confirmado para esta auditoría':'sin cotejo confirmado')+
