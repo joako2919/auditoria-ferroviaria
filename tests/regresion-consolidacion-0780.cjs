@@ -117,7 +117,7 @@ async function run(){
    actions.hidden=oldB;alert.hidden=oldA;
    return {exists:!!roof,roofFit:!!roof&&roof.style.minWidth==='0px'&&roof.style.maxWidth==='100%',miniHidden,bigShown,title};
  });
- check('0780: identificador de version candidata visible',/0\\.7\\.80 RC/.test(mobile0780.title));
+ check('0780: identificador de version candidata visible',String(mobile0780.title).includes('0.7.80 RC'));
  check('0780: techo PK montado y adaptado al ancho celular',mobile0780.exists&&mobile0780.roofFit);
  check('0780: aviso pequeno oculta botones en CSS computado',mobile0780.miniHidden);
  check('0780: ventana grande puede mostrar botones',mobile0780.bigShown);
