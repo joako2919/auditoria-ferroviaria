@@ -216,6 +216,48 @@ async function main(){
   check('GPS salto: no crea movimientos durante hueco GPS',gpsDynamic.afterCount===gpsDynamic.oldCount&&gpsDynamic.status.includes('No se inventaron movimientos'));
   check('GPS salto: no retrocede a estacion previamente superada',gpsDynamic.afterBackward==='Manuel Alberti');
 
+
+  // MODO EXCEPCIONAL 50 KM/H: ejercitar activacion, GPS, H21 y retorno.
+  await page.evaluate(()=>{
+    const fixture={id:'SIM-0831-MODO-50',state:'en_curso',tren:'3101',fecha:'2026-12-01',
+      direction:'asc',origen:'Retiro',destino:'Villa Rosa',regimen:'habil',
+      marked:[],lastStation:'Grand Bourg'};
+    localStorage.setItem('auditoria_bn_0728_sesion',JSON.stringify(fixture));
+  });
+  await page.reload({waitUntil:'load'});
+  await page.waitForSelector('#modo50Activar0831',{state:'attached',timeout:15000});
+  const modeTest=await page.evaluate(()=>{
+    const api=window.AuditoriaModo50,gps=window.AuditoriaGPS0728;
+    const start=gps.getActive(),station=gps.stations.find(s=>s.name==='Los Polvorines');
+    const originalAlert=window.alert;window.alert=()=>{};
+    const denied=api.habilitar('ab',true);
+    const missingConfirmation=api.habilitar('ORDEN-TRANSPORTE-EXPERIMENTAL',false);
+    const enabled=api.habilitar('ORDEN-TRANSPORTE-EXPERIMENTAL',true);
+    const old=JSON.parse(localStorage.getItem('auditoria_bn_0728_records')||'[]')
+      .filter(x=>x.auditId===start.id).length;
+    const before=start.marked.length;
+    gps.processSample({lat:station.lat,lon:station.lon,accuracy:8,speed:15.0,time:Date.now()});
+    gps.processSample({lat:station.lat,lon:station.lon,accuracy:8,speed:15.0,time:Date.now()+1100});
+    window.register076();
+    const after=JSON.parse(localStorage.getItem('auditoria_bn_0728_records')||'[]')
+      .filter(x=>x.auditId===start.id).length;
+    const snapshot=window.AuditoriaCierre0830.current();
+    const body=document.body.classList.contains('modo50Activo0831');
+    const persisted=JSON.parse(localStorage.getItem('auditoria_bn_0728_sesion')||'{}');
+    const history=api.leer().cambios.length;
+    const disabledWithoutRef=api.deshabilitar('x',true);
+    const disabled=api.deshabilitar('FIN-ORDEN-EXPERIMENTAL',true);
+    const afterDisable=api.activo();
+    window.alert=originalAlert;
+    return {denied,missingConfirmation,enabled,old,after,before,marks:start.marked.length,
+       mode:snapshot.modo50Activo,body,persisted:persisted.modo50_0831?.active===true,
+       history,disabledWithoutRef,disabled,afterDisable,transitions:api.leer().cambios.length};
+  });
+  check('Modo 50: rechazo sin referencia y confirmacion',!modeTest.denied&&!modeTest.missingConfirmation);
+  check('Modo 50: activacion solo en auditoria activa',modeTest.enabled&&modeTest.mode&&modeTest.body&&modeTest.persisted);
+  check('Modo 50: sin movimientos automaticos ni manuales H21',modeTest.old===modeTest.after&&modeTest.before===modeTest.marks);
+  check('Modo 50: salida exige referencia y deja historial',!modeTest.disabledWithoutRef&&modeTest.disabled&&!modeTest.afterDisable&&modeTest.history===1&&modeTest.transitions===2);
+
   check('Sin excepciones JavaScript en navegador',errors.length===0);
   if(errors.length)console.error('PAGE ERRORS',errors.slice(0,5));
   await page.close();
