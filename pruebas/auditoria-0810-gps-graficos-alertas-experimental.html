@@ -5373,4 +5373,33 @@ window.AuditoriaTechoPK0778={getData,model,draw};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
 })();
 </script>
+<script id="gpsSalud0810">
+/* 0.8.1 EXPERIMENTAL: indicador GPS de solo lectura. Sin modificar historiales, posiciones o bases. */
+(function(){
+'use strict';
+const q=id=>document.getElementById(id);
+let status;
+function paint(){
+ const root=q('autoPanel0728');if(!root)return;
+ if(!status){
+  status=document.createElement('div');status.id='gpsSalud0810';
+  status.style.cssText='border-left:4px solid #b7791f;background:#f4f8fb;padding:10px;margin:8px 0;border-radius:10px;color:#193e4a;font-size:13px;line-height:1.5';
+  status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+  const anchor=q('autoStatus0728');if(anchor&&anchor.parentElement===root)anchor.after(status);else root.insertBefore(status,root.firstChild);
+ }
+ const audit=window.AuditoriaGPS0728?.getActive?.();
+ const fix=typeof lastGps076!=='undefined'?lastGps076:null;
+ const age=Number.isFinite(fix?.time)?Math.max(0,Date.now()-fix.time):Infinity;
+ const fresh=age<=20000;
+ const sense=audit?.direction==='asc'?'Ascendente':audit?.direction==='desc'?'Descendente':'sin confirmar';
+ const detail=fresh?'Lectura GPS reciente'+(Number.isFinite(fix.accuracy)?' (±'+Math.round(fix.accuracy)+' m)':''):
+   Number.isFinite(age)?'GPS sin lectura reciente: '+Math.round(age/1000)+' s':'GPS sin lectura';
+ status.style.borderLeftColor=fresh?'#21864a':'#b7791f';
+ status.textContent='GPS 0.8.1 · '+detail+' · Servicio '+(audit?.tren||'sin iniciar')+' · sentido guardado: '+sense+
+ '. El PK y la existencia física de carteles requieren constatación. Si volvés de segundo plano, comprobá la recuperación del GPS.';
+}
+function mount(){paint();setInterval(paint,3000);document.addEventListener('visibilitychange',paint)}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
+})();
+</script>
 </body></html>
