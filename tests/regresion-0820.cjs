@@ -58,6 +58,18 @@ async function main(){
     ['Informe conservado','report'],['Importador itinerario conservado','oldImport'],['Ayuda GPS en Herramientas','gpsHelpGone'],
     ['Panel sonido real en Herramientas','audioCard']])
    check(name,state[key]);
+  const pkSearch=await page.evaluate(()=>{
+   const menu=document.getElementById('novedadPK0820');
+   if(!menu)return {exists:false};
+   menu.open=true;
+   const q=document.getElementById('novedadFiltro0820');
+   q.value='Villa Rosa';q.dispatchEvent(new Event('input',{bubbles:true}));
+   const first=document.querySelector('#novedadResultados0820 button');
+   const has=!!first&&/Villa Rosa/i.test(first.textContent);
+   if(first)first.click();
+   return {exists:true,has,selected:document.getElementById('novLugar').value};
+  });
+  check('Novedades con buscador vertical PK/estación',pkSearch.exists&&pkSearch.has&&/Villa Rosa/i.test(pkSearch.selected));
   await page.evaluate(()=>document.getElementById('abrirBoletin0820').click());
   const without=await page.evaluate(()=>({
    shown:!document.getElementById('boletinDialog0820').hidden,
