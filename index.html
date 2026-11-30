@@ -1232,7 +1232,14 @@ window.addEventListener('load',()=>{updateGpsSuggestions0714();setTimeout(()=>{i
   for(let t=Math.ceil(lo/step)*step;t<=hi;t+=step){const px=x(t);parts.push(`<line x1="${px}" y1="${top}" x2="${px}" y2="${bottom}" stroke="#dbe1e7"/><text x="${px}" y="${bottom+23}" text-anchor="middle" font-size="13" fill="#334155">${time(t)}</text>`);}
   stations.forEach((st,i)=>{const yy=y(st);parts.push(`<line x1="${left}" y1="${yy}" x2="${right}" y2="${yy}" stroke="#edf0f4"/><text x="${left-9}" y="${yy+4}" text-anchor="end" font-size="13" fill="#253246">${E(st)}</text>`);});
   parts.push(`<line x1="${left}" y1="${top}" x2="${left}" y2="${bottom}" stroke="#64748b"/><line x1="${left}" y1="${bottom}" x2="${right}" y2="${bottom}" stroke="#64748b"/><text x="${(left+right)/2}" y="720" text-anchor="middle" font-size="17" fill="#253246">Hora de circulación (HH:MM)</text>`);
-  const drawSegments=(data,paint,dashed)=>{for(let i=1;i<data.length;i++){const a=data[i-1],b=data[i];const ia=stations.indexOf(a.station),ib=stations.indexOf(b.station);if(ia<0||ib<0||ib<ia||ib-ia>1)continue;parts.push(`<line x1="${x(a.t).toFixed(1)}" y1="${y(a.station).toFixed(1)}" x2="${x(b.t).toFixed(1)}" y2="${y(b.station).toFixed(1)}" stroke="${paint(b)}" stroke-width="${dashed?2.5:4}" ${dashed?'stroke-dasharray="8 5"':''}/>`);}};
+  const drawSegments=(data,paint,dashed)=>{for(let i=1;i<data.length;i++){const a=data[i-1],b=data[i];const ia=stations.indexOf(a.station),ib=stations.indexOf(b.station);if(ia<0||ib<0||ib<ia||ib-ia>1)continue;
+   const ax=x(a.t).toFixed(1),ay=y(a.station).toFixed(1),bx=x(b.t).toFixed(1),by=y(b.station).toFixed(1);
+   if(dashed||paint(a)===paint(b)){parts.push(`<line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="${paint(b)}" stroke-width="${dashed?2.5:4}" ${dashed?'stroke-dasharray="8 5"':''}/>`);}
+   else{const mx=((x(a.t)+x(b.t))/2).toFixed(1),my=((y(a.station)+y(b.station))/2).toFixed(1);
+     parts.push(`<line x1="${ax}" y1="${ay}" x2="${mx}" y2="${my}" stroke="${paint(a)}" stroke-width="4"/>`);
+     parts.push(`<line x1="${mx}" y1="${my}" x2="${bx}" y2="${by}" stroke="${paint(b)}" stroke-width="4"/>`);
+   }
+  }};
   drawSegments(theoretical,()=> '#64748b',true);
   drawSegments(observed,r=>shade(r.diff),false);
   for(const r of observed)parts.push(`<circle cx="${x(r.t).toFixed(1)}" cy="${y(r.station).toFixed(1)}" r="${r.diff>300?6:4}" fill="${shade(r.diff)}" stroke="${r.diff>300?'#7e22ce':'#fff'}" stroke-width="${r.diff>300?3:1}"><title>${E(r.station)} · ${E(r.move)} · ${E(r.actual)} · ${r.diff==null?'sin cotejo':(r.diff>=0?'+':'−')+Math.floor(Math.abs(r.diff)/60)+':'+String(Math.round(Math.abs(r.diff))%60).padStart(2,'0')}</title></circle>`);
