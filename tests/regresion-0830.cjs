@@ -25,6 +25,9 @@ async function main(){
  const fix=source.slice(source.indexOf('<script id="limpiezaModulosJs0820">'),source.indexOf('</script>',source.indexOf('<script id="limpiezaModulosJs0820">')));
  check('Reorganizacion no escribe localStorage',!fix.includes('localStorage.setItem('));
  check('Sexto color amarillo representa falta de H21, no demora',source.includes("metric.amarillo.textContent=String(unchecked)")&&source.includes('Amarillo: movimiento sin comparación H21'));
+ check('Solo cotejo vigente habilita evaluar velocidad H21/provisoria',source.includes('const bulletinChecked=cotejoValido0830();')&&source.includes('const verify=cotejoValido0830();'));
+ check('Carteles automaticos exigen validacion por servicio',source.includes("if(window.AuditoriaCotejo0820?.verificado?.()!==true){"));
+ check('Texto visual de cotejo nunca se basa solamente en checkbox',source.includes("(cotejoValido0830()?'cotejo confirmado':'cotejo pendiente')"));
  const server=http.createServer((req,res)=>{res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});res.end(source)});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  let browser;
@@ -128,6 +131,22 @@ async function main(){
    checked:document.getElementById('verifyBulletin0730').checked
   }));
   check('Cambio de auditoría invalida confirmación',!reset.verified&&!reset.checked);
+  const bypass=await page.evaluate(()=>{
+    const q=id=>document.getElementById(id);
+    const old=window.AuditoriaGPS0728.getActive;
+    window.AuditoriaGPS0728.getActive=()=>({
+      id:'PRUEBA-0820-DISTINTA',state:'en_curso',tren:'3101',fecha:'2026-12-01',direction:'asc'
+    });
+    const checkbox=q('verifyBulletin0730');checkbox.checked=true;
+    const unverified=window.AuditoriaCotejo0820.verificado();
+    window.AuditoriaCarteles0776.tick();
+    const text=q('estadoCarteles0778')?.textContent||'';
+    checkbox.checked=false;
+    window.AuditoriaGPS0728.getActive=old;
+    return {unverified,blocked:text.includes('falta marcar')};
+  });
+  check('Checkbox tecnico forzado NO autoriza alerta de carteles',!bypass.unverified&&bypass.blocked);
+
 
   const check0830=await page.evaluate(()=>{
     const q=id=>document.getElementById(id);
