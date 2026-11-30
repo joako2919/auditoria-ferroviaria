@@ -5995,6 +5995,10 @@ function section(parent,title,columns,rows){
  if(rows.length>150){const p=document.createElement('p');p.className='detalle0833';p.textContent='Se muestran los primeros 150 de '+rows.length+' registros. El respaldo JSON conserva el detalle total.';parent.appendChild(p)}
 }
 function build(a,moves,events,samples){
+ // Defensa adicional: cada informe filtra siempre por auditId aunque un llamador entregue datos mezclados.
+ moves=(Array.isArray(moves)?moves:[]).filter(x=>a?.id&&x?.auditId===a.id);
+ events=(Array.isArray(events)?events:[]).filter(x=>a?.id&&x?.auditId===a.id);
+ samples=Array.isArray(samples)?samples:[];
  const root=document.createElement('section');root.id='informeDetalle0833';
  const title=document.createElement('h3');title.textContent='Detalle documental por auditoría';root.appendChild(title);
  const p=document.createElement('p');p.className='detalle0833';p.textContent='Servicio '+a.tren+' · fecha '+a.fecha+' · ID '+a.id+'. Solo registros de esta auditoría. Información GPS sin certificación operativa.';root.appendChild(p);
