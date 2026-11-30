@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* 0.8.3 · Regression UI mobile en Chromium, datos 100% sinteticos. 
-   Ejecutar: node tests/regresion-0820.cjs */
+   Ejecutar: node tests/regresion-0830.cjs */
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {chromium}=require('playwright');
@@ -13,7 +13,13 @@ async function main(){
  const scripts=[...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
  let compiles=0;for(const m of scripts)try{new Function(m[1]);compiles++}catch(e){console.error('Error sintaxis:',e.message)}
  check('JavaScript compila',scripts.length>=54&&compiles===scripts.length);
- check('Identificacion 0.8.2 experimental',source.includes('0.8.3 EXPERIMENTAL'));
+ check('Identificacion 0.8.3 experimental',source.includes('0.8.3 EXPERIMENTAL'));
+ check('GPS tras corte requiere dos lecturas coherentes',source.includes('recoveryStation0830.count<2')&&source.includes('p.time-recoveryStation0830.first<700'));
+ check('GPS reanclaje no fabrica estaciones omitidas',source.includes('active.lastStation=near.name;saveActive();recoveryNeeded0830=false')&&source.includes('No se inventaron movimientos.'));
+ check('GPS reanclaje nunca acepta retroceso espurio',source.includes('if(i<prior||!recoveryNeeded0830||!reliable)'));
+ check('Cartel faltante declarado separado de no observado',source.includes("else if(result==='faltante')cartCounts.faltante++")&&source.includes("else if(result==='no_observado')cartCounts.no_observado++"));
+ check('Boletin de otro dia nunca se sustituye por ultimo importado',source.includes(".at(-1)||null;"));
+
  for(const term of ['audit_bn_bases_private_v075','audit_bn_bulletins_079','auditoria_bn_0728_records','auditoria_bn_0728_sesion','importadores0729'])
   check('Conserva '+term,source.includes(term));
  const fix=source.slice(source.indexOf('<script id="limpiezaModulosJs0820">'),source.indexOf('</script>',source.indexOf('<script id="limpiezaModulosJs0820">')));
