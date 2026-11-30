@@ -3475,7 +3475,7 @@ setInterval(()=>{
     const description=document.createElement('p');description.id='statsContext0739';description.className='small';
     const grid=document.createElement('div');
     grid.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0';
-    [['compared','Movimientos comparados con H21'],['stations','Estaciones observadas'],['stops','Detenciones extraordinarias'],['notes','Novedades'],['gpsLoss','Interrupciones GPS'],['networkLoss','Interrupciones de red'],['signOK','Carteles correctos constatados'],['signBad','Carteles con anomalías'],['signMiss','Carteles faltantes'],['unverified','Controles pendientes de verificar']].forEach(([k,t])=>makeTile(grid,k,t));
+    [['compared','Movimientos comparados con H21'],['stations','Estaciones observadas'],['stops','Detenciones extraordinarias'],['notes','Novedades'],['gpsLoss','Interrupciones GPS'],['networkLoss','Interrupciones de red'],['signOK','Carteles correctos constatados'],['signBad','Carteles con anomalías'],['signMiss','Carteles faltantes'],['signUnseen','Carteles no observados'],['signNoControl','Sin control visual / verificar'],['unverified','Movimientos sin comparación H21']].forEach(([k,t])=>makeTile(grid,k,t));
     const caption=document.createElement('p');caption.className='small';caption.textContent='Distribución de horarios reales frente al H21 · movimientos cotejables';
     const colors=document.createElement('div');colors.style.cssText='display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:9px 0';
     for(const [k,color] of [['celeste','#159ad1'],['verde','#21864a'],['naranja','#e87922'],['rojo','#d32626'],['violeta','#7e22ce']]){
@@ -3550,6 +3550,8 @@ setInterval(()=>{
     metric.signOK.textContent=String(signs.filter(x=>x.result==='correcto').length);
     metric.signBad.textContent=String(signs.filter(x=>x.result==='anomalia').length);
     metric.signMiss.textContent=String(signs.filter(x=>x.result==='faltante').length);
+    metric.signUnseen.textContent=String(signs.filter(x=>x.result==='no_observado').length);
+    metric.signNoControl.textContent=String(signs.filter(x=>['no_controlado','sin_verificar'].includes(x.result)).length);
     const unchecked=moves.length-compared.length;
     metric.unverified.textContent=String(unchecked);
     Object.keys(colors).forEach(k=>metric[k].textContent=String(colors[k]));
@@ -3559,6 +3561,7 @@ setInterval(()=>{
     el('statsContext0739').textContent='Servicio '+a.tren+' · '+a.fecha+' · auditoría '+a.id+' · únicamente movimientos vinculados.';
     el('statsPending0739').textContent=
       'Velocidades permanentes y provisorias: falta completar mediciones verificadas por PK y sentido. '+
+      'Carteles no observados: '+signs.filter(x=>x.result==='no_observado').length+' (NO acreditan ausencia física); sin control/sin verificar: '+signs.filter(x=>['no_controlado','sin_verificar'].includes(x.result)).length+'. ' +
       'Carteles antiguos sin vínculo a una auditoría: '+withoutLink+' (no contabilizados). '+
       'Señales: pendientes de control documentado. '+
       'Un 0 indica ausencia de registros de esa clase, no cumplimiento acreditado. Violeta: demora real >+5:00 y persistente en historial, superpuesta a rojo. ';
@@ -3879,11 +3882,13 @@ setInterval(()=>{
   const signOK=signs.filter(x=>x.result==='correcto').length;
   const signBad=signs.filter(x=>x.result==='anomalia').length;
   const signMissing=signs.filter(x=>x.result==='faltante').length;
-  const signUnchecked=signs.length-signOK-signBad-signMissing;
+  const signNotSeen=signs.filter(x=>x.result==='no_observado').length;
+   const signNoControl=signs.filter(x=>['no_controlado','sin_verificar'].includes(x.result)).length;
+   const signUnchecked=signs.length-signOK-signBad-signMissing-signNotSeen-signNoControl;
   const speedAlerts=events.filter(e=>e.kind==='novedad'&&e.status==='pendiente_verificacion'&&String(e.source||'').includes('gps-0732')).length;
   const future=['Velocidades permanentes y provisorias: no hay suficientes mediciones verificadas para certificar cumplimiento','Señales principales P: sin control de campo estructurado asociado a esta auditoría','Precauciones/PAN: boletines consultables, pero la importación no es una constatación de terreno'];
   meta.textContent='Servicio '+audit.tren+' · '+audit.fecha+' · '+distinct+' de 23 estaciones con movimientos · '+moves.length+' movimientos · '+count+' comparables · '+missing+' sin comparación H21.';
-  pending.textContent='Carteles controlados '+signs.length+': '+signOK+' correctos, '+signBad+' anómalos, '+signMissing+' faltantes, '+signUnchecked+' sin clasificación. Avisos automáticos de posible exceso pendientes de verificar: '+speedAlerts+'. '+future.join('. ')+'. Cero registros no significa cumplimiento.';
+  pending.textContent='Carteles controlados '+signs.length+': '+signOK+' correctos, '+signBad+' anómalos, '+signMissing+' faltantes, '+signNotSeen+' no observados, '+signNoControl+' no controlados/sin verificar, '+signUnchecked+' sin clasificación. Avisos automáticos de posible exceso pendientes de verificar: '+speedAlerts+'. '+future.join('. ')+'. Cero registros no significa cumplimiento.';
   print.textContent='Servicio '+audit.tren+' · '+audit.fecha+' · movimientos '+moves.length+'; cotejables '+count+'; no comparables '+missing+'; estaciones '+distinct+'/23. '+labels.join('; ')+'. Carteles con registro '+signs.length+' (correctos '+signOK+', anómalos '+signBad+', faltantes '+signMissing+', sin clasificar '+signUnchecked+'). Avisos GPS no verificados '+speedAlerts+'. Señales, velocidades permanentes/provisorias y precauciones: no declarar cumplimiento sin evidencia. Violeta: '+violetCount+' alertas por demora real >+5:00, históricas persistentes.';
  }
  function boot(){mount();update();setInterval(update,3000);window.addEventListener('beforeprint',update)}
@@ -5184,6 +5189,11 @@ function tick(){
    hide();status0778('Carteles: esperando lectura GPS/PK reciente (últimos 12 s, GPS ≤25 m). No se puede ubicar el cartel. Usá control visual/manual.','warning');return;
  }
  const sgn=sense.dir==='desc'?-1:1;
+ if(Number.isFinite(lastPk)&&Math.abs(actual-lastPk)>300){
+  hide();lastPk=actual;
+  status0778('Carteles: salto de PK estimado >300 m. No se infiere recorrido ni presencia/ausencia de carteles durante el intervalo. Comprobá visualmente y esperá lecturas estables.','warning');
+  return;
+ }
  for(const [id,prior] of pendientes){
   if(prior.audit.id!==a.id||inStore(a,id)){pendientes.delete(id);continue;}
   const remaining=(prior.target-actual)*sgn;
@@ -5203,7 +5213,7 @@ function tick(){
  if(shown!==chosen.key){selected='';el('alertaConfirm0776').hidden=true;}
  pendientes.set(chosen.key,chosen);
  const node=el('alertaCartel0776');
- const big=chosen.dist<=cfg.grande;
+ const big=chosen.dist<=cfg.grande&&!chosen.impreciso;
  const firstBig=big&&(shown!==chosen.key||!node.classList.contains('grande0776'));
  shown=chosen.key;window.__cartelActual0776=chosen;
  node.hidden=false;node.classList.toggle('grande0776',big);
