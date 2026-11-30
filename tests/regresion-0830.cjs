@@ -259,6 +259,42 @@ async function main(){
   check('Modo 50: sin movimientos automaticos ni manuales H21',modeTest.old===modeTest.after&&modeTest.before===modeTest.marks);
   check('Modo 50: salida exige referencia y deja historial',!modeTest.disabledWithoutRef&&modeTest.disabled&&!modeTest.afterDisable&&modeTest.history===1&&modeTest.transitions===2);
 
+
+  // Informe A4 0.8.3: datos de portada desde la ficha, aislamiento de auditorias.
+  const reportTest=await page.evaluate(()=>{
+    const q=id=>document.getElementById(id);
+    const a=window.AuditoriaGPS0728.getActive();
+    const t=Date.now();
+    const id=a.id,other='SIM-OTRA-AUDITORIA';
+    const own=[{kind:'movimiento076',auditId:id,time:t,station:'Munro',move:'paso',actual:'12:01:05',planned:'12:00:00',diff:65},
+      {kind:'cartel076',auditId:id,time:t,sign:'aviso',result:'correcto',current:'16/500',start:'17/000',end:'18/000',note:'Observado personalmente'}];
+    const foreign=[{kind:'cartel076',auditId:other,time:t,sign:'fin',result:'faltante',current:'22/000'}];
+    const events=[{kind:'novedad',auditId:id,time:t,source:'gps-modo50-0831',place:'PK estimado 16/500',reason:'Posible superacion simulada'},
+      {kind:'novedad',auditId:other,time:t,source:'gps-modo50-0831',reason:'OTRA AUDITORÍA'}];
+    const speeds=[{t,v:47,modo50:true},{t:t+4000,v:53,modo50:true}];
+    const root=window.AuditoriaInforme0833.build(a,own.concat(foreign),events.filter(e=>e.auditId===id),speeds);
+    const text=root.textContent;
+    const oldRecords=window.records076,oldEvents=window.state.events;
+    window.records076=own.concat(foreign);window.state.events=events;
+    const oldLocal=localStorage.getItem('auditoria_bn_0732_speed_history_'+id);
+    localStorage.setItem('auditoria_bn_0732_speed_history_'+id,JSON.stringify(speeds));
+    window.AuditoriaInforme0833.render();
+    const visible=q('informeDetalle0833')?.textContent||'';
+    const before=q('coverGrid0720')?.textContent||'';
+    let printed=false;const oldPrint=window.print;window.print=()=>{printed=true;};
+    q('tren').value='OTRO-SERVICIO';
+    window.preparePrint0720();
+    const cover=q('coverGrid0720').textContent;
+    window.print=oldPrint;
+    window.records076=oldRecords;window.state.events=oldEvents;
+    if(oldLocal===null)localStorage.removeItem('auditoria_bn_0732_speed_history_'+id);else localStorage.setItem('auditoria_bn_0732_speed_history_'+id,oldLocal);
+    return {id,cover,visible,generated:text,printed,before};
+  });
+  check('Informe A4 usa el servicio de la ficha y no el campo modificado',reportTest.printed&&reportTest.cover.includes('3101')&&!reportTest.cover.includes('OTRO-SERVICIO'));
+  check('Informe A4 identifica auditoria y fecha en portada',reportTest.cover.includes(reportTest.id)&&reportTest.cover.includes('2026-12-01'));
+  check('Informe registra cartel, velocidad y modo excepcional',reportTest.visible.includes('Observado personalmente')&&reportTest.visible.includes('47')&&reportTest.visible.includes('posibles superaciones'));
+  check('Informe evita registros de otra auditoria',!reportTest.generated.includes('OTRA AUDITORÍA')&&!reportTest.generated.includes('22/000'));
+
   check('Sin excepciones JavaScript en navegador',errors.length===0);
   if(errors.length)console.error('PAGE ERRORS',errors.slice(0,5));
   await page.close();
