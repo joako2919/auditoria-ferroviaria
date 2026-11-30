@@ -2516,7 +2516,8 @@ function limiteMasRestrictivo50_0831(a,pos){
 function recordModo50_0831(a,p,pos,speed){
  // Un hallazgo GPS es un indicio que requiere comprobación, no una infracción certificada.
  if(a.id!==lastAuditModo50_0831){lastAuditModo50_0831=a.id;streakModo50_0831=0;lastAlertModo50_0831=0;}
- if(!Number.isFinite(speed)||!Number.isFinite(p?.speed)||p.speed<0||!Number.isFinite(p.accuracy)||p.accuracy>25||speed<=50){
+ const effective=limiteMasRestrictivo50_0831(a,pos);
+ if(!Number.isFinite(speed)||!Number.isFinite(p?.speed)||p.speed<0||!Number.isFinite(p.accuracy)||p.accuracy>25||speed<=effective){
   streakModo50_0831=0;return;
  }
  streakModo50_0831++;
@@ -2525,7 +2526,7 @@ function recordModo50_0831(a,p,pos,speed){
  if((state.events||[]).some(e=>e.alertKey0732===key))return;
  const place=Number.isFinite(pos?.pk)&&Number.isFinite(pos?.accuracy)&&pos.accuracy<=100?'PK aproximado '+pkt(pos.pk):'Sin PK confiable';
  state.events.push({kind:'novedad',auditId:a.id,time:p.time,place,
-  reason:'POSIBLE SUPERACIÓN NO VERIFICADA del techo excepcional 50 km/h: GPS '+speed.toFixed(1)+' km/h, precisión de ubicación ±'+Math.round(p.accuracy)+' m. Contrastar instrumento, sentido, condición operacional y disposición oficial.',
+  reason:'POSIBLE SUPERACIÓN NO VERIFICADA durante modo excepcional 50 km/h: GPS '+speed.toFixed(1)+' km/h frente a referencia '+effective+' km/h (techo general 50 km/h y, si corresponde, límite documental inferior). Precisión GPS ±'+Math.round(p.accuracy)+' m. Contrastar PK, instrumento, sentido, condición operacional y disposición oficial.',
   source:'gps-modo50-0831',auto:true,status:'pendiente_verificacion',
   alertKey0732:key,gps:{lat:p.lat,lon:p.lon,accuracy:p.accuracy,speed:p.speed,time:p.time}});
  lastAlertModo50_0831=p.time;
