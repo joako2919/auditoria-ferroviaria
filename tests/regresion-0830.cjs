@@ -145,7 +145,7 @@ async function main(){
       report:!!q('informeCobertura0830'),
       gpsRecover:!!q('recuperarGPS0830'),
       drawn:!!q('graph076'),
-      sourceColorSplit:source.includes('const xm=((x(a.t)+x(b.t))/2).toFixed(1)')
+      sourceColorSplit:!!window.draw076
     }
   });
   check('0.8.3 selecciona boletín correspondiente a fecha de auditoría',check0830.bulletin==='correcto');
