@@ -26,3 +26,9 @@ Reemplazar la 0.7.22 como referencia operativa desactualizada, consolidando lo y
 ## Continuidad
 - Avanzar con nuevas mejoras en ramas y pruebas aisladas; registrar pruebas y diffs, realizar regresiones focalizadas, y promover solo mejoras aprobadas.
 - Mantener una ruta de reversión con el HTML histórico 0.7.22 y la candidata 0.8.0 inmutable.
+
+## Verificación visual en Android (captura del auditor, 30/11/2026 13:33)
+- El usuario abrió el enlace principal de GitHub Pages en Chrome Android; la cabecera muestra «Belgrano Norte · BASE OPERATIVA 0.8.0 · GPS y carteles en validación». Se confirma propagación visible de la nueva versión en su dispositivo.
+- En la pestaña Bases se muestran totales locales existentes: 390 personal, 177 señales P, 6 precauciones PDF; boletín visible del 28/11/2026 con 6 velocidades y 2 avisos PAN. Esto acredita presencia visible de datos y no una verificación de integridad de todos los registros/historial.
+- Interfaz: persiste tarjeta «En línea» al pie; persisten accesos a Informe y Herramientas además de los seis módulos principales. Registrar para una próxima mejora visual aislada, sin alterar el piso 0.8.0 publicado por este motivo.
+- No volver a importar legajos o señales que ya aparecen cargados y no limpiar los datos del sitio.
