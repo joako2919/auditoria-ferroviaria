@@ -2361,6 +2361,8 @@ function readH21Overrides0729(){
 (function(){
 'use strict';
 const q=x=>document.getElementById(x);
+// 0.8.3: no usar solo el checkbox técnico: cotejo debe pertenecer a ESTA auditoría, fecha y documento.
+const cotejoValido0830=()=>window.AuditoriaCotejo0820?.verificado?.()===true;
 const refs=JSON.parse(document.getElementById('permanentJSON0730').textContent);
 const pkm=x=>{const m=/^(\d{1,3})\s*[/+]\s*(\d{3})$/.exec(String(x??'').trim());return m?Number(m[1])*1000+Number(m[2]):null};
 const pkt=x=>Number.isFinite(x)?Math.floor(x/1000)+'/'+String(Math.round(x)%1000).padStart(3,'0'):'sin PK';
@@ -2379,7 +2381,7 @@ function speedGraph0732(a,p,pos,fixed,speed){
  }
  const previous=speedSeries0732.at(-1);
  if(previous&&p.time-previous.t<4000)return;
- const bulletinChecked=Boolean(document.getElementById('verifyBulletin0730')?.checked);
+ const bulletinChecked=cotejoValido0830();
  let temporary=null;
  if(bulletinChecked&&pos.kind!=='PK MANUAL'&&Number.isFinite(pos.pk)&&Number.isFinite(pos.accuracy)&&Number.isFinite(p.accuracy)){
   try{
@@ -2511,7 +2513,7 @@ function evaluate(p,pos){
   if(streak[key]===3){say('Posible exceso H21 (ENSAYO): GPS '+speed.toFixed(1)+' km/h, referencia '+fixed.max_pasajeros_kmh+' km/h. Verificar contexto, calidad GPS y límite vigente.',key,true);registerSpeedAlert0732(a,p,pos,fixed.max_pasajeros_kmh,speed,'H21 '+fixed.id);}
  }
  const pro=provisional();
- const verify=q('verifyBulletin0730').checked;
+ const verify=cotejoValido0830();
  q('provisional0730').textContent='Precauciones de velocidad consultables: '+pro.length+' (boletín PDF vigente + Excel/JSON privados) · '+(verify?'cotejo manual marcado':'SIN cotejo manual')+'. No incluye clausuras PAN ni otros avisos.';
  if(!verify)return;
  const usable=pos.kind==='PK MANUAL'||pos.accuracy<=260;
@@ -2610,7 +2612,7 @@ setInterval(()=>{
   const items=bulletin&&Array.isArray(bulletin.registros)?bulletin.registros:[];
   const closures=items.filter(r=>r.tipo==='clausura_pan').length;
   const candidates=provisional();
-  q('provisional0730').textContent='Velocidades provisorias consultables: '+candidates.length+' · Clausuras PAN en boletín: '+closures+' · '+(bulletin?'Último PDF: '+bulletin.archivo:'sin PDF de boletín guardado')+' · '+(q('verifyBulletin0730').checked?'cotejo marcado':'cotejo pendiente')+'. No acredita vigencia operativa.';
+  q('provisional0730').textContent='Velocidades provisorias consultables: '+candidates.length+' · Clausuras PAN en boletín: '+closures+' · '+(bulletin?'Último PDF: '+bulletin.archivo:'sin PDF de boletín guardado')+' · '+(cotejoValido0830()?'cotejo confirmado':'cotejo pendiente')+'. No acredita vigencia operativa.';
   updateStats();
  }catch(err){q('pkState0730').textContent='Error en panel experimental: '+err.message+'. Control manual disponible.'}
 },1600);
@@ -4609,7 +4611,7 @@ else setTimeout(init,350);
     box?.classList.remove('autoMode0762');
     view.className='unavailable0762';view.textContent='Iniciá una auditoría. No hay control automático de carteles en curso.';return;
    }
-   if(!$('verifyBulletin0730')?.checked){
+   if(window.AuditoriaCotejo0820?.verificado?.()!==true){
     box.classList.remove('autoMode0762');view.className='unavailable0762';
     view.textContent='Falta cotejar la vigencia del boletín en Velocidades. Sin asociación automática; control manual disponible.';return;
    }
@@ -5210,7 +5212,7 @@ function tick(){
  if(!boletin||!fechaEsperada||String(boletin.fecha||'').trim()!==fechaEsperada){
   hide();status0778('Carteles: boletín del día de auditoría no confirmado. Cargá y cotejá el PDF correcto en Bases/Velocidades.','warning');return;
  }
- if(!el('verifyBulletin0730')?.checked){hide();status0778('Carteles: falta marcar «Verifiqué manualmente la vigencia y los límites del boletín» en Velocidades. El PDF guardado no acredita por sí solo el cotejo.','warning');return;}
+ if(window.AuditoriaCotejo0820?.verificado?.()!==true){hide();status0778('Carteles: falta marcar «Verifiqué manualmente la vigencia y los límites del boletín» en Velocidades. El PDF guardado no acredita por sí solo el cotejo.','warning');return;}
  let series=[];try{series=JSON.parse(localStorage.getItem('auditoria_bn_0732_speed_history_'+a.id)||'[]')}catch(_){}
  const fix=Array.isArray(series)?series.at(-1):null,actual=meters(fix?.pk);
  if(!fix||!Number.isFinite(fix.t)||Date.now()-fix.t>cfg.ageMs||!Number.isFinite(actual)||
