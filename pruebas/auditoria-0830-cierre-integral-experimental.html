@@ -1646,6 +1646,7 @@ function markManual(){
  // Conserva el registro manual original como mecanismo de corrección de esta prueba.
  const orig=window.register076;
  window.register076=function(){
+   if(active?.modo50_0831?.active){alert('Modo excepcional 50 km/h: registro horario H21 suspendido. Solo control de velocidades y carteles.');return;}
    const before=records076.length;
    const ret=orig.apply(this,arguments);
    if(active?.state==='en_curso'&&records076.length>before){
@@ -2497,6 +2498,21 @@ function registerSpeedAlert0732(a,p,pos,limitValue,speed,source){
  if(typeof save==='function')save();
 }
 
+function limiteMasRestrictivo50_0831(a,pos){
+ // La disposición establece un techo general. Nunca elimina límites inferiores.
+ const p=Number(pos?.pk);
+ const vals=[50];
+ if(Number.isFinite(p)&&pos?.kind!=='PK MANUAL'&&Number.isFinite(pos?.accuracy)&&pos.accuracy<=100){
+  const fixed=limit(p);
+  if(fixed&&Number(fixed.max_pasajeros_kmh)>0)vals.push(Number(fixed.max_pasajeros_kmh));
+  if(cotejoValido0830()&&direction())for(const r of provisional()){
+   const ini=pkm(r.inicio||r.pk),fin=pkm(r.fin),v=Number(r.velocidad);
+   if(matchway(r.via||r.sentido||r.direccion)===direction()&&Number.isFinite(ini)&&Number.isFinite(fin)&&
+    p>=Math.min(ini,fin)&&p<=Math.max(ini,fin)&&v>0)vals.push(v);
+  }
+ }
+ return Math.min(...vals);
+}
 function recordModo50_0831(a,p,pos,speed){
  // Un hallazgo GPS es un indicio que requiere comprobación, no una infracción certificada.
  if(a.id!==lastAuditModo50_0831){lastAuditModo50_0831=a.id;streakModo50_0831=0;lastAlertModo50_0831=0;}
@@ -2528,9 +2544,9 @@ function evaluate(p,pos){
     Number.isFinite(ini)&&Number.isFinite(fin)&&Number.isFinite(pk)&&
     pk>=Math.min(ini,fin)&&pk<=Math.max(ini,fin);
   }).map(r=>Number(r.velocidad)).filter(v=>v<50):[];
-  const lower=provisionalLower.length?Math.min(...provisionalLower):null;
+  const lower=valid?limiteMasRestrictivo50_0831(a,pos):50;
   q('speedCompare0732').textContent='MODO 50 km/h · '+(speed===null?'Esperando GPS':speed.toFixed(1)+' km/h GPS')+
-    ' · Techo general 50 km/h'+(lower!==null?' · precaución provisoria cotejada más restrictiva '+lower+' km/h':'')+
+    ' · Techo general 50 km/h'+(lower<50?' · límite documental inferior identificado '+lower+' km/h (verificar condición)':'')+
     ' · GPS no certifica infracciones.';
   q('permanent0730').textContent='Disposición excepcional: H21 horario suspendido. Techo general 50 km/h; otras restricciones inferiores y la cartelería conservan vigencia según documentación oficial.';
   recordModo50_0831(a,p,pos,speed);
