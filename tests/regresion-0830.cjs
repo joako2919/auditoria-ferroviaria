@@ -162,6 +162,41 @@ async function main(){
   check('0.8.3 botón GPS no destructivo disponible',check0830.gpsRecover);
   check('0.8.3 gráfico de marcha conserva trazado segmentado',check0830.drawn&&check0830.sourceColorSplit);
 
+
+  // Prueba dinamica GPS con datos ficticios: Grand Bourg -> Manuel Alberti.
+  // Requiere aceptar salto hacia adelante SOLO con dos lecturas y sin
+  // reconstruir horas de estaciones intermedias.
+  await page.evaluate(()=>{
+    const a={id:'SIM-0830-GPS-SALTO',state:'en_curso',tren:'3101',fecha:'2026-12-01',
+      direction:'asc',origen:'Retiro',destino:'Villa Rosa',regimen:'habil',
+      marked:[],lastStation:'Grand Bourg'};
+    localStorage.setItem('auditoria_bn_0728_sesion',JSON.stringify(a));
+  });
+  await page.reload({waitUntil:'load'});
+  await page.waitForSelector('#abrirBoletin0820',{state:'attached'});
+  const gpsDynamic=await page.evaluate(()=>{
+    const api=window.AuditoriaGPS0728,st=api.stations.find(x=>x.name==='Manuel Alberti');
+    const oldRecords=JSON.parse(localStorage.getItem('auditoria_bn_0728_records')||'[]');
+    const oldCount=oldRecords.filter(x=>x.auditId==='SIM-0830-GPS-SALTO').length;
+    const t=Date.now();
+    const data={lat:st.lat,lon:st.lon,accuracy:8,speed:0.3};
+    api.processSample({...data,time:t});
+    const first=api.getActive().lastStation;
+    api.processSample({...data,time:t+1200});
+    const second=api.getActive().lastStation;
+    const afterRecords=JSON.parse(localStorage.getItem('auditoria_bn_0728_records')||'[]');
+    const afterCount=afterRecords.filter(x=>x.auditId==='SIM-0830-GPS-SALTO').length;
+    const status=document.getElementById('autoStatus0728')?.textContent||'';
+    const behind=api.stations.find(x=>x.name==='Grand Bourg');
+    api.processSample({lat:behind.lat,lon:behind.lon,accuracy:8,speed:0.3,time:t+2500});
+    const afterBackward=api.getActive().lastStation;
+    return {first,second,oldCount,afterCount,status,afterBackward};
+  });
+  check('GPS salto: primera posicion no confirma reanclaje',gpsDynamic.first==='Grand Bourg');
+  check('GPS salto: segunda posicion valida reanclaje hacia delante',gpsDynamic.second==='Manuel Alberti');
+  check('GPS salto: no crea movimientos durante hueco GPS',gpsDynamic.afterCount===gpsDynamic.oldCount&&gpsDynamic.status.includes('No se inventaron movimientos'));
+  check('GPS salto: no retrocede a estacion previamente superada',gpsDynamic.afterBackward==='Manuel Alberti');
+
   check('Sin excepciones JavaScript en navegador',errors.length===0);
   if(errors.length)console.error('PAGE ERRORS',errors.slice(0,5));
   await page.close();
