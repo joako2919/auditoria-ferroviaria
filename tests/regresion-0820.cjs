@@ -18,6 +18,7 @@ async function main(){
   check('Conserva '+term,source.includes(term));
  const fix=source.slice(source.indexOf('<script id="limpiezaModulosJs0820">'),source.indexOf('</script>',source.indexOf('<script id="limpiezaModulosJs0820">')));
  check('Reorganizacion no escribe localStorage',!fix.includes('localStorage.setItem('));
+ check('Sexto color amarillo representa falta de H21, no demora',source.includes("metric.amarillo.textContent=String(unchecked)")&&source.includes('Amarillo: movimiento sin comparación H21'));
  const server=http.createServer((req,res)=>{res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});res.end(source)});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  let browser;
