@@ -1,0 +1,27 @@
+name: Regresion experimental 0.8.2 (Chromium)
+on:
+  push:
+    branches:
+      - experimental-0820-limpieza-modulos-20261130
+    paths:
+      - 'pruebas/auditoria-0820-limpieza-integral-experimental.html'
+      - 'tests/regresion-0820.cjs'
+      - '.github/workflows/regresion-0820.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  chromium:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Instalar Chromium para pruebas sinteticas
+        run: |
+          npm install --no-save playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Regresion de modulos, cotejo PDF y persistencia
+        run: node tests/regresion-0820.cjs
