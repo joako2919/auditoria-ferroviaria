@@ -26,6 +26,7 @@ async function main(){
  check('Reorganizacion no escribe localStorage',!fix.includes('localStorage.setItem('));
  check('Sexto color amarillo representa falta de H21, no demora',source.includes("metric.amarillo.textContent=String(unchecked)")&&source.includes('Amarillo: movimiento sin comparación H21'));
  check('Solo cotejo vigente habilita evaluar velocidad H21/provisoria',source.includes('const bulletinChecked=cotejoValido0830();')&&source.includes('const verify=cotejoValido0830();'));
+ check('Modo 50 conserva referencias documentales inferiores verificadas',source.includes('function limiteMasRestrictivo50_0831(a,pos)')&&source.includes('speed<=effective')&&source.includes('return Math.min(...vals);'));
  check('Carteles automaticos exigen validacion por servicio',source.includes("if(window.AuditoriaCotejo0820?.verificado?.()!==true){"));
  check('Texto visual de cotejo nunca se basa solamente en checkbox',source.includes("(cotejoValido0830()?'cotejo confirmado':'cotejo pendiente')"));
  const server=http.createServer((req,res)=>{res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});res.end(source)});
