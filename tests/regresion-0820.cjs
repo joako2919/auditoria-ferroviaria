@@ -27,7 +27,7 @@ async function main(){
   const errors=[];page.on('pageerror',e=>errors.push(String(e)));
   const url='http://127.0.0.1:'+server.address().port+'/test';
   await page.goto(url,{waitUntil:'load',timeout:45000});
-  await page.waitForSelector('#abrirBoletin0820',{timeout:15000});
+  await page.waitForSelector('#abrirBoletin0820',{state:'attached',timeout:15000});
   await page.waitForTimeout(600);
   const state=await page.evaluate(()=>{
    const q=id=>document.getElementById(id),inside=(a,b)=>!!q(b)?.contains(q(a));
@@ -78,7 +78,7 @@ async function main(){
    }]));
   });
   await page.reload({waitUntil:'load'});
-  await page.waitForSelector('#abrirBoletin0820');
+  await page.waitForSelector('#abrirBoletin0820',{state:'attached'});
   await page.waitForTimeout(500);
   await page.evaluate(()=>document.getElementById('abrirBoletin0820').click());
   const good=await page.evaluate(()=>({
