@@ -20,7 +20,7 @@ check('Alerta grande exige precisión PK',html.includes('chosen.dist<=cfg.grande
 check('Saltar PK no confirma carteles',html.includes('hide();pendientes.clear();lastPk=actual;'));
 check('Estadisticas: no observados separados',html.includes('metric.signUnseen.textContent'));
 check('Estadisticas: sin control separados',html.includes('metric.signNoControl.textContent'));
-check('Estado GPS solamente lectura',html.includes("node.id='gpsSalud0810'"));
+check('Estado GPS solamente lectura',html.includes("status.id='gpsSalud0810'"));
 for(const [name,term] of [
  ['Importadores Excel/PDF/JSON','id="importadores0729"'],
  ['Historial GPS','auditoria_bn_0728_sesion'],
