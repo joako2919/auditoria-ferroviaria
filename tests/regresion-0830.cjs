@@ -274,8 +274,8 @@ async function main(){
     const speeds=[{t,v:47,modo50:true},{t:t+4000,v:53,modo50:true}];
     const root=window.AuditoriaInforme0833.build(a,own.concat(foreign),events.filter(e=>e.auditId===id),speeds);
     const text=root.textContent;
-    const oldRecords=window.records076,oldEvents=window.state.events;
-    window.records076=own.concat(foreign);window.state.events=events;
+    const oldRecords=records076.slice(),oldEvents=state.events.slice();
+    records076.splice(0,records076.length,...own,...foreign);state.events.splice(0,state.events.length,...events);
     const oldLocal=localStorage.getItem('auditoria_bn_0732_speed_history_'+id);
     localStorage.setItem('auditoria_bn_0732_speed_history_'+id,JSON.stringify(speeds));
     window.AuditoriaInforme0833.render();
@@ -286,7 +286,7 @@ async function main(){
     window.preparePrint0720();
     const cover=q('coverGrid0720').textContent;
     window.print=oldPrint;
-    window.records076=oldRecords;window.state.events=oldEvents;
+    records076.splice(0,records076.length,...oldRecords);state.events.splice(0,state.events.length,...oldEvents);
     if(oldLocal===null)localStorage.removeItem('auditoria_bn_0732_speed_history_'+id);else localStorage.setItem('auditoria_bn_0732_speed_history_'+id,oldLocal);
     return {id,cover,visible,generated:text,printed,before};
   });
