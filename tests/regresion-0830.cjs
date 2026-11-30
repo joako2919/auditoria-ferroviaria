@@ -1,0 +1,166 @@
+#!/usr/bin/env node
+/* 0.8.3 · Regression UI mobile en Chromium, datos 100% sinteticos. 
+   Ejecutar: node tests/regresion-0820.cjs */
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
+const {chromium}=require('playwright');
+const {strict:assert}=require('node:assert');
+const file=path.resolve(__dirname,'../pruebas/auditoria-0830-cierre-integral-experimental.html');
+const source=fs.readFileSync(file,'utf8');
+let passed=0,failed=0;
+function check(name,result){if(result){passed++;console.log('OK  '+name)}else{failed++;console.error('FAIL  '+name)}}
+async function main(){
+ const scripts=[...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
+ let compiles=0;for(const m of scripts)try{new Function(m[1]);compiles++}catch(e){console.error('Error sintaxis:',e.message)}
+ check('JavaScript compila',scripts.length>=54&&compiles===scripts.length);
+ check('Identificacion 0.8.2 experimental',source.includes('0.8.3 EXPERIMENTAL'));
+ for(const term of ['audit_bn_bases_private_v075','audit_bn_bulletins_079','auditoria_bn_0728_records','auditoria_bn_0728_sesion','importadores0729'])
+  check('Conserva '+term,source.includes(term));
+ const fix=source.slice(source.indexOf('<script id="limpiezaModulosJs0820">'),source.indexOf('</script>',source.indexOf('<script id="limpiezaModulosJs0820">')));
+ check('Reorganizacion no escribe localStorage',!fix.includes('localStorage.setItem('));
+ check('Sexto color amarillo representa falta de H21, no demora',source.includes("metric.amarillo.textContent=String(unchecked)")&&source.includes('Amarillo: movimiento sin comparación H21'));
+ const server=http.createServer((req,res)=>{res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});res.end(source)});
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ let browser;
+ try{
+  browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-gpu']});
+  const page=await browser.newPage({viewport:{width:390,height:844},timezoneId:'America/Argentina/Buenos_Aires',locale:'es-AR'});
+  const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+  const url='http://127.0.0.1:'+server.address().port+'/test';
+  await page.goto(url,{waitUntil:'load',timeout:45000});
+  await page.waitForSelector('#abrirBoletin0820',{state:'attached',timeout:15000});
+  await page.waitForTimeout(600);
+  const state=await page.evaluate(()=>{
+   const q=id=>document.getElementById(id),inside=(a,b)=>!!q(b)?.contains(q(a));
+   const net=q('connect');
+   const verify=q('verifyBulletin0730'),label=verify?.closest('label');
+   return {
+    nav:[...document.querySelectorAll('#navMobile0732 [data-tab]')].map(x=>x.dataset.tab),
+    sound:inside('toggleSound0730','herramientasPanel0742')&&inside('testSound0730','herramientasPanel0742'),
+    violet:inside('alertasVioletas0763','dashboardStats0733'),
+    trend:inside('tendenciaSection0732','dashboardStats0733'),
+    netHidden:!!net&&getComputedStyle(net.closest('.panel')).display==='none',
+    backupHidden:getComputedStyle(q('autoBackup0728')).display==='none',
+    verifyHidden:!!label&&getComputedStyle(label).display==='none',
+    verifyUnchecked:!!verify&&!verify.checked,
+    buttonInSpeed:inside('abrirBoletin0820','integral0730'),
+    health:!!q('gpsSalud0810'),
+    report:!!q('printReport0720'),
+    oldImport:!!q('importarH21'),
+    gpsHelpGone:!q('gpsHelp0742')||inside('gpsHelp0742','herramientasPanel0742'),
+    audioCard:!!q('audioHerramientas0820')
+   }
+  });
+  for(const mod of ['servicio','dotacion','gps','bases','velocidades','estadisticas','informe','mas'])
+   check('Navegación conserva '+mod,state.nav.includes(mod));
+  for(const [name,key] of [['Sonido en Herramientas','sound'],['Violeta en Estadísticas','violet'],['Tendencia en Estadísticas','trend'],
+    ['En línea oculto sin borrar el nodo','netHidden'],['GPS sin respaldo duplicado','backupHidden'],['Casilla antigua oculta','verifyHidden'],
+    ['Cotejo nunca precargado','verifyUnchecked'],['Botón cotejo en Velocidades','buttonInSpeed'],['Panel GPS conservado','health'],
+    ['Informe conservado','report'],['Importador itinerario conservado','oldImport'],['Ayuda GPS en Herramientas','gpsHelpGone'],
+    ['Panel sonido real en Herramientas','audioCard']])
+   check(name,state[key]);
+  const pkSearch=await page.evaluate(()=>{
+   const menu=document.getElementById('novedadPK0820');
+   if(!menu)return {exists:false};
+   menu.open=true;
+   const q=document.getElementById('novedadFiltro0820');
+   q.value='Villa Rosa';q.dispatchEvent(new Event('input',{bubbles:true}));
+   const first=document.querySelector('#novedadResultados0820 button');
+   const has=!!first&&/Villa Rosa/i.test(first.textContent);
+   if(first)first.click();
+   return {exists:true,has,selected:document.getElementById('novLugar').value};
+  });
+  check('Novedades con buscador vertical PK/estación',pkSearch.exists&&pkSearch.has&&/Villa Rosa/i.test(pkSearch.selected));
+  await page.evaluate(()=>document.getElementById('abrirBoletin0820').click());
+  const without=await page.evaluate(()=>({
+   shown:!document.getElementById('boletinDialog0820').hidden,
+   disabled:document.getElementById('boletinConfirmar0820').disabled,
+   ok:window.AuditoriaCotejo0820.verificado()
+  }));
+  check('Ventana de cotejo abre sin boletín',without.shown);
+  check('Sin boletín no puede confirmarse',without.disabled&&!without.ok);
+  await page.evaluate(()=>document.getElementById('boletinCerrar0820').click());
+  check('Ventana puede cerrarse sin confirmar',await page.evaluate(()=>document.getElementById('boletinDialog0820').hidden));
+  await page.evaluate(()=>{
+   localStorage.setItem('auditoria_bn_0728_sesion',JSON.stringify({
+    id:'PRUEBA-0820',state:'en_curso',tren:'3101',fecha:'2026-12-01',direction:'asc',origen:'Retiro',destino:'Villa Rosa',marked:[]
+   }));
+   localStorage.setItem('audit_bn_bulletins_079',JSON.stringify([{
+    id:'BOLETIN-SINTETICO-0820',fecha:'01/12/2026',archivo:'boletin-ficticio.pdf',importado:'2026-12-01T08:00:00.000Z',
+    registros:[{tipo:'precaucion_velocidad',via:'ascendente',inicio:'11/000',fin:'12/000',velocidad:40}],observados:[]
+   }]));
+  });
+  await page.reload({waitUntil:'load'});
+  await page.waitForSelector('#abrirBoletin0820',{state:'attached'});
+  await page.waitForTimeout(500);
+  await page.evaluate(()=>document.getElementById('abrirBoletin0820').click());
+  const good=await page.evaluate(()=>({
+   pre:!document.getElementById('boletinConfirmar0820').disabled,
+   rows:document.querySelectorAll('#boletinDialog0820 .rows0820 li').length,
+   text:document.querySelector('#boletinDialog0820 .meta0820').textContent,
+   disabledCheck:document.getElementById('boletinCheck0820').disabled,
+   before:window.AuditoriaCotejo0820.verificado()
+  }));
+  check('Fecha y registros del PDF sintético visibles',good.text.includes('01/12/2026')&&good.rows===1);
+  check('El cotejo todavía no fue confirmado',!good.before&&good.disabledCheck===false);
+  await page.evaluate(()=>{
+   document.getElementById('boletinCheck0820').click();
+   document.getElementById('boletinConfirmar0820').click();
+  });
+  const confirmed=await page.evaluate(()=>({
+   checked:document.getElementById('verifyBulletin0730').checked,
+   verified:window.AuditoriaCotejo0820.verificado(),
+   hidden:document.getElementById('boletinDialog0820').hidden
+  }));
+  check('Confirmación manual explícita habilita cotejo',confirmed.checked&&confirmed.verified&&confirmed.hidden);
+  await page.evaluate(()=>window.AuditoriaGPS0728.getActive=()=>({
+    id:'PRUEBA-0820-DISTINTA',tren:'3101',fecha:'2026-12-01',direction:'asc'
+  }));
+  await page.waitForTimeout(2600);
+  const reset=await page.evaluate(()=>({
+   verified:window.AuditoriaCotejo0820.verificado(),
+   checked:document.getElementById('verifyBulletin0730').checked
+  }));
+  check('Cambio de auditoría invalida confirmación',!reset.verified&&!reset.checked);
+
+  const check0830=await page.evaluate(()=>{
+    const q=id=>document.getElementById(id);
+    const api=window.AuditoriaCierre0830;
+    const a={id:'A-1',tren:'3101',fecha:'2026-12-01'};
+    const bulletins=[
+      {id:'incorrecto',fecha:'02/12/2026',importado:'2026-12-03T10:00:00Z'},
+      {id:'correcto',fecha:'01/12/2026',importado:'2026-12-01T12:00:00Z'}];
+    const chosen=api.matchingBulletin(bulletins,a,bulletins[0]);
+    const movements=[
+      {auditId:'A-1',kind:'movimiento076',diff:-30},{auditId:'A-1',kind:'movimiento076',diff:180},
+      {auditId:'A-1',kind:'movimiento076',diff:null},{auditId:'A-2',kind:'movimiento076',diff:100}
+    ];
+    const events=[{auditId:'A-1',kind:'detencion'},{auditId:'A-1',kind:'novedad'},{auditId:'A-2',kind:'novedad'}];
+    const samples=[{t:1000},{t:3000},{t:41000}];
+    const snap=api.snapshot(a,events,movements,samples,false);
+    return {
+      bulletin:chosen?.id,
+      snap,
+      dashboard:!!q('cobertura0830'),
+      report:!!q('informeCobertura0830'),
+      gpsRecover:!!q('recuperarGPS0830'),
+      drawn:!!q('graph076'),
+      sourceColorSplit:source.includes('const xm=((x(a.t)+x(b.t))/2).toFixed(1)')
+    }
+  });
+  check('0.8.3 selecciona boletín correspondiente a fecha de auditoría',check0830.bulletin==='correcto');
+  check('0.8.3 filtra registros por auditoría',check0830.snap.movimientos===3&&check0830.snap.novedades===1&&check0830.snap.detenciones===1);
+  check('0.8.3 no atribuye atraso a movimientos sin H21',check0830.snap.sinH21===1&&check0830.snap.adelantos===1&&check0830.snap.demoras===1);
+  check('0.8.3 identifica interrupciones de muestras GPS',check0830.snap.cortes===1&&check0830.snap.maxCorteS===38);
+  check('0.8.3 conserva cuadro en Estadísticas e Informe A4',check0830.dashboard&&check0830.report);
+  check('0.8.3 botón GPS no destructivo disponible',check0830.gpsRecover);
+  check('0.8.3 gráfico de marcha conserva trazado segmentado',check0830.drawn&&check0830.sourceColorSplit);
+
+  check('Sin excepciones JavaScript en navegador',errors.length===0);
+  if(errors.length)console.error('PAGE ERRORS',errors.slice(0,5));
+  await page.close();
+ } finally{await browser?.close();await new Promise(r=>server.close(r))}
+ console.log(JSON.stringify({total:passed+failed,aprobadas:passed,fallidas:failed}));
+ if(failed)process.exitCode=1;
+}
+main().catch(e=>{console.error(e);process.exitCode=1});
