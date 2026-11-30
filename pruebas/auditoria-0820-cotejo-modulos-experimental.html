@@ -4112,7 +4112,7 @@ setInterval(()=>{
    const test=el('button','Probar aviso elegido');test.id='alertsTest0745';test.type='button';
    test.addEventListener('click',()=>emit('prueba'));details.appendChild(test);
    const status=el('p','Todavía no se solicitó una prueba de aviso.');status.id='alertsStatus0745';status.setAttribute('role','status');details.appendChild(status);
-   details.appendChild(el('p','Para recibir alertas automáticas de velocidades, mantené activado el control original de «Avisos de ENSAYO» en Velocidades. La prueba sonora debe hacerse tocando el botón con pantalla activa. iPhone puede suspender GPS y audio con pantalla bloqueada.'));
+   details.appendChild(el('p','Los avisos y pruebas de sonido se configuran en Herramientas. La prueba requiere pantalla activa; Chrome y Safari pueden suspender GPS y audio al bloquear o pasar a segundo plano.'));
    const buttons=gps.querySelector(':scope > .buttons');
    if(buttons)buttons.insertAdjacentElement('afterend',details);
    else gps.appendChild(details);
@@ -4646,7 +4646,7 @@ else setTimeout(init,350);
 (function(){
  const KEY='audit_bn_violet_alerts_0763_';
  function sync(){
-  const panel=document.getElementById('integral0730');if(!panel)return;
+  const panel=document.getElementById('dashboardStats0733');if(!panel)return;
   let banner=document.getElementById('alertasVioletas0763');
   if(!banner){
    banner=document.createElement('div');banner.id='alertasVioletas0763';
@@ -5180,7 +5180,7 @@ function tick(){
  if(!boletin||!fechaEsperada||String(boletin.fecha||'').trim()!==fechaEsperada){
   hide();status0778('Carteles: boletín del día de auditoría no confirmado. Cargá y cotejá el PDF correcto en Bases/Velocidades.','warning');return;
  }
- if(!el('verifyBulletin0730')?.checked){hide();status0778('Carteles: falta marcar «Verifiqué manualmente la vigencia y los límites del boletín» en Velocidades. El PDF guardado no acredita por sí solo el cotejo.','warning');return;}
+ if(!el('verifyBulletin0730')?.checked){hide();status0778('Carteles: falta completar la ventana «Cotejar precauciones del boletín» en Velocidades. El PDF guardado no acredita por sí solo la vigencia.','warning');return;}
  let series=[];try{series=JSON.parse(localStorage.getItem('auditoria_bn_0732_speed_history_'+a.id)||'[]')}catch(_){}
  const fix=Array.isArray(series)?series.at(-1):null,actual=meters(fix?.pk);
  if(!fix||!Number.isFinite(fix.t)||Date.now()-fix.t>cfg.ageMs||!Number.isFinite(actual)||
@@ -5404,6 +5404,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 </script>
 
 <style id="pulido0820Css">
+#integral0730 label:has(#verifyBulletin0730){display:none!important}
 #cotejoModal0820[hidden]{display:none!important}
 #cotejoModal0820{position:fixed;inset:0;z-index:110000;background:rgba(18,32,43,.74);padding:12px;overflow-y:auto;display:flex;align-items:flex-start;justify-content:center}
 #cotejoModal0820 .cotejoBody0820{width:min(100%,650px);margin:8px auto 28px;border-radius:15px;background:white;color:#203745;box-shadow:0 12px 35px #0005;padding:15px;max-height:calc(100vh - 34px);overflow-y:auto}
