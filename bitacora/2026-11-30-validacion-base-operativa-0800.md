@@ -13,7 +13,7 @@
 
 ## Pruebas sintéticas
 Se ejecutaron en una verificación aislada **6 de 6** casos favorables: Excel de tres grupos; Excel con función por fila; hoja sin función; JSON por cargo; PDF con rol, nombre y legajo en una línea; lector Excel con biblioteca simulada. Se agrega `tests/regresion-dotacion-0800.cjs` para repetirlas con dos verificaciones de rechazo de archivo inválido y archivo mayor de 12 MB.
-**No** se ejecutó todavía esa versión persistida del archivo de pruebas en GitHub; el resultado 6/6 corresponde a la verificación aislada anterior. Tampoco se probó con un documento real de dotación.
+**Resultado actualizado 30/11/2026:** se recuperó el archivo de pruebas guardado en GitHub y se ejecutó contra el HTML de la rama con un entorno de ejecución JavaScript simulado: **8 aprobadas / 8, 0 fallidas**. Se incluyen los seis casos anteriores y dos validaciones de rechazo (extensión no admitida, archivo >12 MB). Esto **no equivale** a una ejecución en navegador ni a probar un documento real de dotación.
 
 ## Condiciones antes de declarar la 0.8.0 estable
 1. Ejecutar `node tests/regresion-dotacion-0800.cjs` y las regresiones anteriores sin fallos.
