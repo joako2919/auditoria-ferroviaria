@@ -5396,7 +5396,7 @@ function paint(){
  const detail=fresh?'Lectura GPS reciente'+(Number.isFinite(fix.accuracy)?' (±'+Math.round(fix.accuracy)+' m)':''):
    Number.isFinite(age)?'GPS sin lectura reciente: '+Math.round(age/1000)+' s':'GPS sin lectura';
  status.style.borderLeftColor=fresh?'#21864a':'#b7791f';
- status.textContent='GPS 0.8.1 · '+detail+' · Servicio '+(audit?.tren||'sin iniciar')+' · sentido guardado: '+sense+
+ status.textContent='GPS 0.8.2 · '+detail+' · Servicio '+(audit?.tren||'sin iniciar')+' · sentido guardado: '+sense+
  '. El PK y la existencia física de carteles requieren constatación. Si volvés de segundo plano, comprobá la recuperación del GPS.';
 }
 function mount(){paint();setInterval(paint,3000);document.addEventListener('visibilitychange',paint)}
