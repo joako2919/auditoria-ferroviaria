@@ -5566,4 +5566,52 @@ function boot(){
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
 window.AuditoriaCotejo0820={abrir:openDialog,verificado:verified,estado:()=>({aprobado:verified(),servicio:audit()?.tren||'',fecha:boletin()?.fecha||''})};
 })();
+</script><style id="novedadesPKCss0820">
+#novedadPK0820{margin:8px 0;border:1px solid #cedde5;border-radius:10px;padding:9px;background:#f8fbfd}
+#novedadPK0820 summary{color:#175b6b;font-size:14px;font-weight:750;cursor:pointer}
+#novedadPK0820 .pickResults0820{max-height:245px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;margin-top:8px}
+#novedadPK0820 .pickResults0820 button{display:block;text-align:left;width:100%;font-size:14px;font-weight:550;padding:10px;background:#fff;color:#173b4a;border:1px solid #d8e4ea;border-radius:8px;white-space:normal;overflow-wrap:anywhere}
+#novedadPK0820 .pickResults0820 button:focus-visible{outline:3px solid #2e90a8}
+#novedadPK0820 .hintPK0820{font-size:12px;color:#4b6470;margin:6px 0}
+</style><script id="novedadesPKJs0820">
+/* 0.8.2 · Buscador vertical asistido para novedades. Solo escribe campo novLugar, no registros ni almacen. */
+(function(){
+'use strict';
+const get=id=>document.getElementById(id);
+const normalize=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+function build(){
+ const input=get('novLugar'),raw=get('puntos');
+ if(!input||!raw||get('novedadPK0820'))return;
+ const fold=document.createElement('details');fold.id='novedadPK0820';
+ const summary=document.createElement('summary');summary.textContent='Buscar referencia por PK o estación';fold.appendChild(summary);
+ const filter=document.createElement('input');filter.id='novedadFiltro0820';filter.type='search';filter.placeholder='Ej.: 14/520, Boulogne, alcantarilla';
+ filter.autocomplete='off';filter.setAttribute('aria-label','Filtrar ubicación de novedad');
+ const hint=document.createElement('p');hint.className='hintPK0820';hint.textContent='Elegí una referencia o escribí directamente un PK en el campo de ubicación.';
+ const results=document.createElement('div');results.className='pickResults0820';results.id='novedadResultados0820';
+ fold.append(filter,hint,results);input.after(fold);
+ const getList=()=>{
+  const names=[...raw.options].map(x=>x.value).filter(Boolean);
+  const stations=typeof ST076!=='undefined'?ST076:[];
+  const seen=new Set();
+  return [...stations,...names].filter(x=>{
+   if(/scalabrini ortiz/i.test(x))return false;
+   const k=normalize(x);if(!k||seen.has(k))return false;seen.add(k);return true;
+  });
+ };
+ function render(){
+  const query=normalize(filter.value),all=getList(),found=all.filter(x=>!query||normalize(x).includes(query)).slice(0,16);
+  results.replaceChildren();
+  if(!found.length){const p=document.createElement('p');p.className='hintPK0820';p.textContent='Sin referencia coincidente. Podés escribir el PK manualmente.';results.appendChild(p);return;}
+  found.forEach(value=>{
+   const b=document.createElement('button');b.type='button';b.textContent=value;
+   b.onclick=()=>{input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));fold.open=false;};
+   results.appendChild(b);
+  });
+ }
+ filter.addEventListener('input',render);
+ fold.addEventListener('toggle',()=>{if(fold.open){render();filter.focus()}});
+ render();
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',build,{once:true});else build();
+})();
 </script></body></html>
