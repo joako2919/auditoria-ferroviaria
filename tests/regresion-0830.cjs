@@ -19,6 +19,12 @@ async function main(){
  check('GPS reanclaje nunca acepta retroceso espurio',source.includes('if(i<prior||!recoveryNeeded0830||!reliable)'));
  check('Cartel faltante declarado separado de no observado',source.includes("else if(result==='faltante')cartCounts.faltante++")&&source.includes("else if(result==='no_observado')cartCounts.no_observado++"));
  check('Boletin de otro dia nunca se sustituye por ultimo importado',source.includes(".at(-1)||null;"));
+ check('Boletín de cuadrillas antes de precauciones no corta la importación',source.includes("if(direction&&isSectionEnd(line))break;"));
+ check('Toque de bocina no se convierte en clausura por la fila siguiente',source.includes('!isHorn(before)&&!isHorn(tail)'));
+ const integralH21=source.slice(source.indexOf("bars(groups,'Horarios H21 · clasificación"),source.indexOf("bars(groups,'Carteles · resultado"));
+ check('Dashboard integral sin amarillo fuera de rango H21',!integralH21.includes('Amarillo')&&integralH21.includes('Sin H21 cotejable · pendiente'));
+ check('Cobertura H21 sin cotejo es gris y mantiene su detalle',integralH21.includes("#64748b")&&integralH21.includes('data.sinH21'));
+
 
  for(const term of ['audit_bn_bases_private_v075','audit_bn_bulletins_079','auditoria_bn_0728_records','auditoria_bn_0728_sesion','importadores0729'])
   check('Conserva '+term,source.includes(term));
@@ -40,6 +46,27 @@ async function main(){
   await page.goto(url,{waitUntil:'load',timeout:45000});
   await page.waitForSelector('#abrirBoletin0820',{state:'attached',timeout:15000});
   await page.waitForTimeout(600);
+  const PDF1201=await page.evaluate(()=>{
+    // Filas reconstruidas del boletín 01/12/26: primera página cuadrillas, segunda precauciones.
+    const r=['BOLETÍN DIARIO DE SERVICIO','UBICACIÓN DE LAS CUADRILLAS DE VÍA, ARTESANOS Y OTROS',
+    '1 00/000 00/600 PERSONAL DE CUADRILLAS',
+    'BOLETÍN DIARIO DE PRECAUCIONES PROVISORIAS','PARA FECHA:','martes 1 de diciembre de 2026','VÍA ASCENDENTE',
+    '1 06/863 06/914 40 Km/h. POR OBRA','2 21/300 29/000 60 Km/h. POR ESTADO DE VÍA',
+    '3 31/480 32/200 30 Km/h. POR ESTADO DE VÍA','4 32/200 33/150 40 Km/h. POR ESTADO DE VÍA',
+    'ANUNCIARSE CON TOQUE DE BOCINA EN P.A.N. FRANCISCO BEIRÓ','5 36/345 36/345',
+    'P.A.N. EL CALLAO SE ENCUENTRA CLAUSURADO AL PASO VEHICULAR','6 36/814 36/814',
+    'P.A.N. PAILLETE CLAUSURADO AL PASO VEHICULAR','7 42/228 42/228','VÍA DESCENDENTE',
+    'P.A.N. PAILLETE CLAUSURADO AL PASO VEHICULAR','1 42/228 42/228',
+    'P.A.N. EL CALLAO SE ENCUENTRA CLAUSURADO AL PASO VEHICULAR','2 36/814 36/814',
+    'ANUNCIARSE CON TOQUE DE BOCINA EN P.A.N. FRANCISCO BEIRÓ','3 36/345 36/345',
+    '4 29/000 21/340 60 Km/h. POR ESTADO DE VÍA','5 06/914 06/863 40 Km/h. POR OBRA',
+    'CAMBIOS 60 A/B (PUNTA NORTE) DE ESTACIÓN RETIRO'];
+    const x=parseBulletin079(r,'Boletin 1 de diciembre de 2026.pdf');
+    return x.diagnostico;
+  });
+  check('Boletín 01/12: 12 filas, 7 ascendentes y 5 descendentes',PDF1201.filas===12&&PDF1201.porVia.ascendente===7&&PDF1201.porVia.descendente===5);
+  check('Boletín 01/12: 6 velocidades, 4 clausuras PAN, 2 avisos observados',PDF1201.velocidades===6&&PDF1201.clausuras===4&&PDF1201.observados===2);
+  check('Boletín 01/12: fecha y lectura íntegra',PDF1201.fechaDocumental==='01/12/2026'&&PDF1201.lecturaIntegra);
   const state=await page.evaluate(()=>{
    const q=id=>document.getElementById(id),inside=(a,b)=>!!q(b)?.contains(q(a));
    const net=q('connect');
