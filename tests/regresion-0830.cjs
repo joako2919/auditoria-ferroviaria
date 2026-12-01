@@ -513,6 +513,38 @@ async function main(){
   check('Informe A4 0.8.3: trabajos y Transporte en anexo',addon.report);
   check('Dashboard 0.8.3: cobertura H21/GPS aislada por auditId',addon.coverage);
 
+
+  // Cierre A4 / gráficos ampliados / violeta histórico con pruebas sin datos reales.
+  const cierreVisual=await page.evaluate(()=>{
+    const api=window.AuditoriaDashboard0836;
+    const a={id:'SIM-A4-VIOLETA',fecha:'2026-12-01',tren:'3101',state:'cerrada'};
+    const mov=[
+      {kind:'movimiento076',auditId:a.id,diff:330,planned:'15:00',time:10000,station:'Florida'},
+      {kind:'movimiento076',auditId:'OTRO-SERVICIO',diff:500,planned:'15:00',time:10000,station:'Munro'}
+    ];
+    const one=api.snapshot(a,mov,[],[],[]);
+    const two=api.snapshot(a,mov,[],[],[{auditId:a.id,station:'Florida',delay:330}]);
+    const button=document.getElementById('graphsOpen0756');
+    if(button)button.click();
+    const modal=document.getElementById('fullGraph0756');
+    const open=!!modal&&!modal.hidden,headings=[...modal.querySelectorAll('h3')].map(x=>x.textContent);
+    document.getElementById('close0756')?.click();
+    const closed=!!modal&&modal.hidden;
+    return {red:one.h21.rojo,violetWithout:one.h21.violeta,violetWith:two.h21.violeta,
+      ignoreForeign:one.movimientos===1,
+      open,closed,march:headings.some(x=>x.includes('Marcha')),
+      speed:headings.some(x=>x.includes('Velocidad')),
+      timetable:headings.some(x=>x.includes('Horas'))};
+  });
+  check('H21: rojo >+5 sin alerta persistida no duplica violeta',
+    cierreVisual.red===1&&cierreVisual.violetWithout===0&&cierreVisual.violetWith===1&&cierreVisual.ignoreForeign);
+  check('Gráficos ampliados: se abren y cierran en móvil',
+    cierreVisual.open&&cierreVisual.closed);
+  check('Gráficos ampliados: marcha, velocidad y horarios con secciones separadas',
+    cierreVisual.march&&cierreVisual.speed&&cierreVisual.timetable);
+  check('Informe A4: fuerza refresco de anexo documental antes de imprimir',
+    source.includes("window.AuditoriaAnexo0837?.renderReport?.(true)"));
+
   check('Sin excepciones JavaScript en navegador',errors.length===0);
   if(errors.length)console.error('PAGE ERRORS',errors.slice(0,5));
   await page.close();
