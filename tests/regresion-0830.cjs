@@ -460,7 +460,7 @@ async function main(){
   check('Velocidad: corte GPS y cambio de modo no inventan unión de puntos',
     speed0835.snapshot.cortes===1&&speed0835.hasGap&&speed0835.dots===4);
   check('Velocidad: gráfico conserva leyenda de H21, boletín, 50 y límite efectivo',
-    speed0835.svgText.includes('H21')&&speed0835.svgText.includes('Boletín')&&
+    speed0835.svgText.includes('H21')&&speed0835.svgText.includes('Precaución provisoria de velocidad')&&
     speed0835.svgText.includes('50 km/h')&&speed0835.svgText.includes('Límite efectivo'));
 
   check('Velocidad GPS sin PK confiable se conserva sin cotejo',
@@ -648,7 +648,7 @@ async function main(){
     orden50.beforeFirst);
 
   check('Gráfico grande: precaución provisoria de velocidad identificada', source.includes('Precaución provisoria de velocidad</text>')&&!source.includes('>PDF provisorio</text>'));
-  check('Gráfico pequeño: precaución provisoria y 50 km/h diferenciados', source.includes('> - - Precaución provisoria de velocidad</text>')&&source.includes('x="46" y="220" font-size="10" fill="#d97706"')&&source.includes("svg.setAttribute('viewBox','0 0 680 255')"));
+  check('Gráfico pequeño: precaución provisoria y 50 km/h diferenciados', source.includes('>- - Precaución provisoria de velocidad</text>')&&source.includes('x="46" y="220" font-size="10" fill="#d97706"')&&source.includes("svg.setAttribute('viewBox','0 0 680 255')"));
   check('Sin excepciones JavaScript en navegador',errors.length===0);
   if(errors.length)console.error('PAGE ERRORS',errors.slice(0,5));
   await page.close();
