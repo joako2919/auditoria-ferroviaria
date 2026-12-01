@@ -1043,7 +1043,7 @@ async function importPrecautions079(ev){
   const added=active.filter(e=>!oldSet.has(sig(e))),missing=oldSpeeds.filter(e=>!newSet.has(sig(e)));
   const delta=currentSameFile?' Comparación histórica de velocidades: '+oldSpeeds.length+' previas; '+added.length+' nuevas/diferentes; '+missing.length+' ausentes en esta lectura. No se borra el historial.':'';
   status.classList.toggle('docWarning0757',observed.length>0||incompleto);
-  status.textContent='Vista previa SIN guardar: '+active.length+' velocidades cotejables · '+informativos.length+' avisos informativos (PAN, bocina u otros) · '+referenciasGeneralesVelocidad.length+' menciones generales de km/h sin tramo PK · '+observed.length+' velocidades a revisar. Ninguna nota informativa crea controles GPS. Fecha: '+(diag.fechaDocumental||'sin reconocer')+'.'+delta;
+  status.textContent='Vista previa SIN guardar: '+active.length+' velocidades cotejables · '+informativos.length+' avisos informativos (PAN, bocina u otros) · '+referenciasGeneralesVelocidad.length+' menciones generales sin tramo PK · '+posiblesSinInterpretar.length+' líneas con km/h y dos PK que requieren cotejo · '+observed.length+' velocidades extraídas en revisión. Las notas informativas no crean controles GPS. Fecha: '+(diag.fechaDocumental||'sin reconocer')+'.'+delta;
   const table=document.createElement('div');table.style.cssText='max-height:420px;overflow:auto';
   for(const r of [...active,...observed]){
    const d=document.createElement('div');d.className='entry';
@@ -1069,6 +1069,22 @@ async function importPrecautions079(ev){
     const paragraph=document.createElement('pre');paragraph.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px';
     paragraph.textContent=referenciasGeneralesVelocidad.join('\n');generic.appendChild(paragraph);infoDetail.appendChild(generic);
   }
+  if(posiblesSinInterpretar.length){
+    // Diagnóstico visible: no ocultar posibles velocidades faltantes detrás de un contador.
+    // Cada renglón se copia sin interpretarlo ni activar controles GPS.
+    const pending=document.createElement('details');pending.open=true;
+    const pendingTitle=document.createElement('summary');
+    pendingTitle.textContent='ATENCIÓN: '+posiblesSinInterpretar.length+' posible(s) línea(s) con km/h y dos PK sin cotejar';
+    pending.appendChild(pendingTitle);
+    const hint=document.createElement('p');hint.className='small';
+    hint.textContent='Estos renglones pueden incluir texto duplicado o precauciones no detectadas. Cotejá cada uno contra el boletín oficial antes de guardar. No generan reglas automáticas de velocidad.';
+    pending.appendChild(hint);
+    const p=document.createElement('pre');
+    p.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;max-height:300px;overflow:auto';
+    p.textContent=posiblesSinInterpretar.map((line,i)=>(i+1)+'. '+line).join('\n\n');
+    pending.appendChild(p);
+    infoDetail.appendChild(pending);
+  }
   const raw=document.createElement('details'),rawTitle=document.createElement('summary');
   rawTitle.textContent='Transcripción adicional del PDF (no interpretada)';
   raw.appendChild(rawTitle);
@@ -1081,7 +1097,7 @@ async function importPrecautions079(ev){
   if(incompleto){
    const error=document.createElement('p');error.className='status docWarning0757';
    error.textContent='REVISAR COBERTURA: '+(diag.faltantes.length?'Numeración faltante/duplicada: '+diag.faltantes.join(', ')+'. ':'')+
-    (posiblesSinInterpretar.length?posiblesSinInterpretar.length+' línea(s) con km/h sin clasificar. ':'')+
+    (posiblesSinInterpretar.length?posiblesSinInterpretar.length+' posible(s) línea(s) con km/h y dos PK que no coinciden con las velocidades detectadas. ':'')+
     (!diag.porVia.ascendente||!diag.porVia.descendente?'No se reconocieron filas numeradas de ambos sentidos. ':'')+
     'Esto no impide archivar las velocidades válidas, pero exigirá confirmar el cotejo con el PDF.';
    preview.appendChild(error);
