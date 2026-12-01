@@ -291,6 +291,7 @@ async function main(){
     return {id,cover,visible,generated:text,printed,before};
   });
   check('Informe A4 usa el servicio de la ficha y no el campo modificado',reportTest.printed&&reportTest.cover.includes('3101')&&!reportTest.cover.includes('OTRO-SERVICIO'));
+  check('Grafico impreso utiliza tren de auditoria y no selector independiente', source.includes("const train=String(audit?.tren||document.getElementById('tren').value.trim()).trim(),stations=ordered076();"));
   check('Informe A4 identifica auditoria y fecha en portada',reportTest.cover.includes(reportTest.id)&&reportTest.cover.includes('2026-12-01'));
   check('Informe registra cartel, velocidad y modo excepcional',reportTest.visible.includes('Observado personalmente')&&reportTest.visible.includes('53.0 km/h')&&reportTest.visible.includes('posibles superaciones'));
   check('Informe evita registros de otra auditoria',!reportTest.generated.includes('OTRA AUDITORÍA')&&!reportTest.generated.includes('22/000'));
