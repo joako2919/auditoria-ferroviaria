@@ -6231,7 +6231,7 @@ function snapshot(a,records,events,samples,violet){
    permanencias:dwell.length,permanenciaSegundos:dwell.reduce((x,y)=>x+y.seconds,0),
    permanenciaMayor:dwell.reduce((max,x)=>!max||x.seconds>max.seconds?x:max,null),
    ultimoDesfase:checked.length?signed(checked.slice().sort((x,y)=>(x.time||0)-(y.time||0)).at(-1).diff):'—',
-   velocidad:velocity,velocidadMuestras:gps.length,porcentajeVelocidad:gps.length?Math.round(100*(velocity.dentro+velocity.revisar+velocity.superacion_posible)/gps.length):null,velocidadMaxima:Number.isFinite(high)?high:null,
+   velocidad:velocity,velocidadMuestras:gps.length,muestrasNominales:gps.filter(x=>Number.isFinite(x.gpsAccuracy)&&Number.isFinite(x.pkAccuracy)&&x.gpsAccuracy<=25&&x.pkAccuracy<=100).length,porcentajeVelocidad:gps.length?Math.round(100*(velocity.dentro+velocity.revisar+velocity.superacion_posible)/gps.length):null,velocidadMaxima:Number.isFinite(high)?high:null,
    alertaVelocidad:news.filter(x=>/gps-0732|gps-modo50-0831/.test(String(x.source||''))).length,
    boletinCotejado:false,modo50Activo:mode.active===true,
    modo50Cambios:Array.isArray(mode.cambios)?mode.cambios.length:0,
@@ -6273,15 +6273,18 @@ function build(a,data){
  const cards=make('div',undefined,'dashCards0836');
  metric(cards,'Estaciones con movimientos',data.estaciones+'/23');
  metric(cards,'Movimientos · con H21',data.comparados+'/'+data.movimientos);
- metric(cards,'Cobertura horaria H21',data.porcentajeH21===null?'Sin movimientos':data.porcentajeH21+'% cotejado');
- metric(cards,'Cobertura de velocidad GPS',data.porcentajeVelocidad===null?'Sin muestras':data.porcentajeVelocidad+'% cotejado');
+ metric(cards,'H21 sobre movimientos registrados (no sobre 23 estaciones)',data.porcentajeH21===null?'Sin movimientos':data.porcentajeH21+'% cotejado');
+ metric(cards,'Muestras GPS con comparación documental confiable',data.porcentajeVelocidad===null?'Sin muestras':data.porcentajeVelocidad+'% cotejado');
  metric(cards,'Último desvío H21 observado',data.modo50Activo?'Suspendido':data.ultimoDesfase);
  metric(cards,'Permanencias con llegada/partida',data.permanencias+' · '+clock(data.permanenciaSegundos));
- metric(cards,'Detenciones registradas',data.detenciones+' · '+clock(data.detencionSegundos)+' comprobados');
+ metric(cards,'Detenciones registradas',data.detenciones+' · '+clock(data.detencionSegundos)+' anotados');
  metric(cards,'Novedades de la auditoría',data.novedades);
  metric(cards,'Carteles con resultado registrado',data.carteles);
  metric(cards,'Velocidad GPS máxima registrada',data.velocidadMaxima===null?'Sin muestras':data.velocidadMaxima.toFixed(1)+' km/h');
- metric(cards,'Cortes en serie GPS >20 segundos',data.velocidad.cortes);
+ metric(cards,'Intervalos entre muestras GPS >20 s (serie)',data.velocidad.cortes);
+ metric(cards,'Muestras con precisión nominal GPS/PK (no cotejadas)',data.muestrasNominales+'/'+data.velocidadMuestras);
+ const continuidad=window.AuditoriaContinuidad0739?.summary?.();
+ if(continuidad?.auditId===data.id)metric(cards,'Episodios técnicos de pérdida GPS (seguimiento)',continuidad.gps);
  metric(cards,'Avisos GPS de velocidad por cotejar',data.alertaVelocidad);
  metric(cards,'Muestras GPS sin cotejo documental',data.velocidad.sin_cotejo);
  metric(cards,'Modo excepcional · muestras / cambios',data.velocidad.modo50+' / '+data.modo50Cambios);
@@ -6323,7 +6326,9 @@ function build(a,data){
  root.appendChild(groups);
  root.appendChild(make('p','Los seis colores H21 describen tiempos observados; violeta es alerta histórica independiente, no otro movimiento. '+
   'Los colores de velocidad clasifican muestras GPS, no prueban infracciones ni cumplimiento. '+
-  '«No observado» no significa «faltante». Los porcentajes son cobertura de datos, no cumplimiento ni desempeño. Sin datos no equivale a cero anomalías. '+
+  '«No observado» no significa «faltante». El 100% H21 se refiere a movimientos registrados, NO al total de estaciones. ' +
+  'Las muestras con precisión nominal GPS/PK no equivalen a velocidades cotejadas. Los intervalos entre lecturas GPS y episodios de pérdida del seguimiento se calculan de forma distinta; no se suman entre sí. ' +
+  'Los porcentajes son cobertura de datos, no cumplimiento ni desempeño. Sin datos no equivale a cero anomalías. '+
   (data.modo50Activo?'Durante modo 50 no se comparan horarios H21; las cifras H21 corresponden a períodos anteriores. ':'')+
   'El cotejo documental, el PK y el GPS requieren verificación humana.','dashCaution0836'));
  return root;
@@ -6557,4 +6562,45 @@ function boot(){
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
 })();</script>
+
+<style id="estadisticasPulido0838Css">
+#legacyDetalle0838{border:1px solid #cadbe4;background:#f9fcfd;border-radius:12px;padding:10px;margin:13px 0;min-width:0}
+#legacyDetalle0838>summary{font-size:14px;font-weight:750;color:#17576b;cursor:pointer;padding:8px;line-height:1.5}
+#legacyDetalle0838[open]>summary{border-bottom:1px solid #dbe6ed;margin-bottom:10px}
+#legacyDetalle0838 #integralStats0739{background:#fff}
+#dashboardStats0733[data-pane="graficos"] #legacyDetalle0838{display:none!important}
+#dashboardIntegral0836 .dashCards0836 .dashCard0836 strong{font-size:clamp(17px,4.6vw,21px)}
+#dashboardIntegral0836 .dashCards0836 .dashCard0836 span{font-size:12px;line-height:1.45}
+#dashboardIntegral0836 .dashLine0836{grid-template-columns:minmax(90px,46%) minmax(20px,1fr) 39px;font-size:12px;gap:5px}
+#dashboardIntegral0836 .dashGroup0836{padding:12px}
+#dashboardIntegral0836 .dashGroup0836 h4{font-size:14px;line-height:1.35}
+@media print{#legacyDetalle0838{display:none!important}}
+</style>
+<script id="estadisticasPulido0838Js">
+/* Consolidación VISUAL 0.8.3: reutiliza los módulos históricos, sin borrar nodos ni datos. */
+(function(){
+'use strict';
+function organize(){
+ const board=document.getElementById('dashboardStats0733');
+ const old=document.getElementById('integralStats0739');
+ if(!board||!old)return;
+ let fold=document.getElementById('legacyDetalle0838');
+ if(!fold){
+  fold=document.createElement('details');fold.id='legacyDetalle0838';
+  const summary=document.createElement('summary');
+  summary.textContent='Consulta técnica e indicadores históricos (abrir)';
+  fold.appendChild(summary);
+  const primary=document.getElementById('dashboardIntegral0836');
+  if(primary?.parentElement===board)primary.after(fold);
+  else board.appendChild(fold);
+ }
+ if(old.parentElement!==fold)fold.appendChild(old);
+ const coverage=document.getElementById('cobertura0830');
+ if(coverage&&coverage.parentElement===board)fold.insertBefore(coverage,old);
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',organize,{once:true});
+else organize();
+setInterval(organize,3500);
+})();
+</script>
 </body></html>
