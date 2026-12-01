@@ -266,7 +266,7 @@ async function main(){
     const a=window.AuditoriaGPS0728.getActive();
     const t=Date.now();
     const id=a.id,other='SIM-OTRA-AUDITORIA';
-    const own=[{kind:'movimiento076',auditId:id,time:t,station:'Munro',move:'paso',actual:'12:01:05',planned:'12:00:00',diff:65},
+    const own=[{kind:'movimiento076',train:a.tren,auditId:id,time:t,station:'Munro',move:'paso',actual:'12:01:05',planned:'12:00:00',diff:65},
       {kind:'cartel076',auditId:id,time:t,sign:'aviso',result:'correcto',current:'16/500',start:'17/000',end:'18/000',note:'Observado personalmente'}];
     const foreign=[{kind:'cartel076',auditId:other,time:t,sign:'fin',result:'faltante',current:'22/000'}];
     const events=[{kind:'novedad',auditId:id,time:t,source:'gps-modo50-0831',place:'PK estimado 16/500',reason:'Posible superacion simulada'},
