@@ -862,7 +862,7 @@ function vigente080(){
 function statusVigente080(){
  const b=vigente080(),target=document.getElementById('bulletinCurrent080');
  if(!target)return;
- if(!b){target.textContent='Sin boletín previo guardado.';return;}
+ if(!b){target.textContent='No se encontró un boletín previamente guardado en ESTE navegador y origen de la aplicación. No significa que falte en otros navegadores, dispositivos o respaldos JSON.';return;}
  const regs=Array.isArray(b.registros)?b.registros:[];
  const speeds=regs.filter(x=>x.tipo==='precaucion_velocidad').length;
  const pans=regs.filter(x=>x.tipo==='clausura_pan').length;
@@ -903,7 +903,8 @@ function parseBulletin079(rows,source){
    const line=clean079(rows[i]);if(!line)continue;
    if(/^V[IÍ]A\s+ASCENDENTE\b/i.test(line)){direction='ascendente';continue;}
    if(/^V[IÍ]A\s+DESCENDENTE\b/i.test(line)){direction='descendente';continue;}
-   if(isSectionEnd(line))break;
+   // Si la primera pagina es de cuadrillas, no cortar antes de las precauciones.
+   if(direction&&isSectionEnd(line))break;
    if(!direction)continue;
    const m=line.match(start);if(!m)continue;
    const numero=+m[1];if(numero<1||numero>60)continue;
@@ -913,11 +914,12 @@ function parseBulletin079(rows,source){
    const before=clean079(rows[i-1]||''),after=clean079(rows[i+1]||'');
    const isPANText=t=>/(?:P\.?\s*A\.?\s*N\.?|PAILLET[EÉ])[\s\S]{0,120}CLAUSURAD[OA]|CLAUSURAD[OA][\s\S]{0,100}(?:P\.?\s*A\.?\s*N\.?|PAILLET[EÉ])/i.test(t);
    const beforePAN=isPANText(before),afterPAN=isPANText(after),ownPAN=isPANText(tail);
+   const isHorn=t=>/ANUNCIARSE\s+CON\s+TOQUE\s+DE\s+BOCINA/i.test(t);
    const alertas=[];
    const isSpeed=Boolean(vm);
    // Una velocidad escrita en su propia fila tiene prioridad frente a avisos de otra fila.
    let tipo=isSpeed?'precaucion_velocidad':'pendiente_clasificacion';
-   if(!isSpeed&&inicio===fin&&(ownPAN||beforePAN||afterPAN))tipo='clausura_pan';
+   if(!isSpeed&&inicio===fin&&!isHorn(before)&&!isHorn(tail)&&(ownPAN||beforePAN||afterPAN))tipo='clausura_pan';
    let motivo='';
    if(isSpeed){
      // No arrastrar texto P.A.N. Pailleté de la próxima fila.
@@ -961,6 +963,7 @@ function parseBulletin079(rows,source){
 }
 async function importPrecautions079(ev){
  const file=ev.target.files&&ev.target.files[0],status=document.getElementById('pdfStatus079'),preview=document.getElementById('pdfPreview079');
+ const diagPDF={paginas:0,textItems:0,lineas:0,conPK:0,conVia:0,candidatos:0,ejemplos:[]};
  if(!file)return;preview.replaceChildren();
  try{
   if(file.size>12000000)throw Error('El archivo supera 12 MB.');
@@ -971,9 +974,12 @@ async function importPrecautions079(ev){
   pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
   const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
   const pages=[];
+  diagPDF.paginas=pdf.numPages;
   for(let p=1;p<=pdf.numPages;p++){
    const content=await(await pdf.getPage(p)).getTextContent();
-   pages.push(content.items.filter(x=>String(x.str||'').trim()).map(x=>({x:x.transform[4],y:x.transform[5],text:x.str})));
+   const items=content.items.filter(x=>String(x.str||'').trim()).map(x=>({x:x.transform[4],y:x.transform[5],text:x.str}));
+   diagPDF.textItems+=items.length;
+   pages.push(items);
   }
   function pdfRows(tolerance){
    const lines=[];
@@ -993,8 +999,13 @@ async function importPrecautions079(ev){
   const attempts=[2,3.5,5.5].map(t=>{const lines=pdfRows(t),entries=parseBulletin079(lines,file.name);return {t,entries,lines};});
   function score(a){const d=a.entries.diagnostico;return (d.lecturaIntegra?10000:0)+d.filas*100-d.faltantes.length*300-d.observados*10;}
   attempts.sort((a,b)=>score(b)-score(a));
-  const entries=attempts[0].entries,diag=entries.diagnostico;
-  if(!entries.length)throw Error('No se reconocieron las filas de las precauciones. No se guardó nada.');
+  const best=attempts[0],entries=best.entries,diag=entries.diagnostico;
+  diagPDF.lineas=best.lines.length;
+  diagPDF.conPK=best.lines.filter(x=>/\b\d{1,3}\s*[\/+.,]\s*\d{3}\b/.test(x)).length;
+  diagPDF.conVia=best.lines.filter(x=>/V[IÍ]A\s+(?:ASCENDENTE|DESCENDENTE)/i.test(x)).length;
+  diagPDF.candidatos=diag.filas;
+  diagPDF.ejemplos=best.lines.filter(x=>/V[IÍ]A\s+(?:ASCENDENTE|DESCENDENTE)|\b\d{1,3}\s*[\/+.,]\s*\d{3}\b/i.test(x)).slice(0,12).map(x=>x.slice(0,250));
+  if(!entries.length)throw Error('No se reconocieron filas de precauciones en el formato esperado. No se guardó nada.');
   const active=entries.filter(x=>!x.alertas.length&&(x.tipo==='precaucion_velocidad'||x.tipo==='clausura_pan'));
   const observed=entries.filter(x=>x.alertas.length||x.tipo==='pendiente_clasificacion').map(x=>({...x,estadoAnomalia:'pendiente_denuncia',revisionDocumental:'observado',controlAutomatico:false}));
   const currentSameFile=readBulletins079().filter(b=>b.archivo===file.name).at(-1);
@@ -1070,7 +1081,27 @@ async function importPrecautions079(ev){
    }
   };
   preview.appendChild(btn);
- }catch(e){status.textContent='PDF no importado: '+e.message;}
+ }catch(e){
+  // Diagnóstico local y de solo lectura: nunca publica el PDF ni sobrescribe bases.
+  status.textContent='PDF no importado: '+e.message+' (páginas '+diagPDF.paginas+
+    ', texto extraíble '+diagPDF.textItems+' fragmentos, renglones '+diagPDF.lineas+
+    ', con PK '+diagPDF.conPK+', cabeceras de vía '+diagPDF.conVia+'). NO se guardó nada.';
+  const box=document.createElement('details'),summary=document.createElement('summary');
+  summary.textContent='Ver diagnóstico de lectura PDF (sin guardar datos)';
+  box.appendChild(summary);
+  const hint=document.createElement('p');hint.className='small';
+  hint.textContent=!diagPDF.textItems?'El lector no obtuvo texto extraíble. Comprobar si el PDF es una imagen escaneada o está protegido; para corregirlo hace falta revisar el PDF original.':
+    diagPDF.conVia===0?'No se localizaron cabeceras «Vía ascendente/descendente» con el formato esperado. Puede haber cambiado la maquetación del boletín.':
+    diagPDF.conPK===0?'Se obtuvo texto, pero no se localizaron PK con notación habitual. Puede haber cambiado la separación de las progresivas.':
+    'El texto contiene progresivas y cabeceras, pero no filas completas reconocibles: revisar saltos, columnas o estructura del PDF.';
+  box.appendChild(hint);
+  if(diagPDF.ejemplos.length){
+   const pre=document.createElement('pre');pre.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto;font-size:12px';
+   pre.textContent='Muestras locales de renglones (sin datos guardados):\n'+diagPDF.ejemplos.join('\n');
+   box.appendChild(pre);
+  }
+  preview.appendChild(box);
+ }
  finally{ev.target.value='';}
 }
 
@@ -1207,7 +1238,8 @@ window.addEventListener('load',()=>{updateGpsSuggestions0714();setTimeout(()=>{i
  const time=t=>{const n=((Math.round(t)%86400)+86400)%86400;return String(Math.floor(n/3600)).padStart(2,'0')+':'+String(Math.floor(n%3600/60)).padStart(2,'0')};
  const shade=d=>d==null?'#64748b':d<0?'#159ad1':d<=180?'#21864a':d<=300?'#e87922':'#d32626';
  function draw(){
-  const train=document.getElementById('tren').value.trim(),stations=ordered076();
+  const audit=window.AuditoriaGPS0728?.getActive?.()||null;
+  const train=String(audit?.tren||document.getElementById('tren').value.trim()).trim(),stations=ordered076();
   const sched=Array.isArray(schedules076[train])?schedules076[train]:[];
   const theoretical=[];
   for(const st of stations){const r=sched.find(a=>canonStation0714(a.estacion)===canonStation0714(st));if(!r)continue;
@@ -1268,6 +1300,10 @@ window.addEventListener('load',()=>{updateGpsSuggestions0714();setTimeout(()=>{i
   for(const r of observed)parts.push(`<circle cx="${x(r.t).toFixed(1)}" cy="${y(r.station).toFixed(1)}" r="${r.diff>300?6:4}" fill="${shade(r.diff)}" stroke="${r.diff>300?'#7e22ce':'#fff'}" stroke-width="${r.diff>300?3:1}"><title>${E(r.station)} · ${E(r.move)} · ${E(r.actual)} · ${r.diff==null?'sin cotejo':(r.diff>=0?'+':'−')+Math.floor(Math.abs(r.diff)/60)+':'+String(Math.round(Math.abs(r.diff))%60).padStart(2,'0')}</title></circle>`);
   graph.innerHTML=parts.join('');
   legend.textContent='H21: gris punteado (horario cargado, verificar fuente) · Real: celeste adelantado, verde menor a +3:00, naranja de +3:00 a +5:00, rojo superior a +5:00 (aro violeta histórico).  Gris: sin cotejo. '+stations.length+' estaciones · '+observed.length+' movimientos de esta auditoría · Violeta: '+observed.filter(r=>r.diff>300).length+'. No se unen estaciones sin registros. Horas superiores muestreadas para evitar superposición.';
+  // Informe impreso: la leyenda y estado del gráfico deben usar el mismo auditId/tren de la portada.
+  const status=document.getElementById('auditStatus077');
+  if(status&&auditId){const num=sched.length;status.textContent='Servicio '+train+' · auditoría '+auditId+' · '+observed.length+' movimientos reales registrados · H21 documental: '+(num?num+' estaciones cargadas':'solo horas cotejadas en movimientos, si existen')+'. Sin completar estaciones no observadas.';}
+
  }
  window.draw076=function(){oldDraw();draw()};
  draw();
@@ -2399,6 +2435,16 @@ let last=0,manual=null,stopped=null,audio=false;
 const seen=new Set(),streak={};
 let speedSeries0732=[],seriesAudit0732='';
 let streakModo50_0831=0,lastAlertModo50_0831=0,lastAuditModo50_0831='';
+function tramoNotificado50_0836(a,pos,dir,t){
+ // Nunca asignar un tramo solo por aproximacion de una estacion ni por PK manual.
+ if(!a||!pos||!Number.isFinite(pos.pk)||pos.kind==='PK MANUAL'||!Number.isFinite(pos.accuracy)||pos.accuracy>100||!['asc','desc'].includes(dir))return null;
+ const stamp=Number(t),matches=(Array.isArray(a.restriccionesTermicas0836)?a.restriccionesTermicas0836:[]).filter(r=>
+  r.activo===true&&(r.sentido==='ambos'||r.sentido===dir)&&Number.isFinite(Number(r.inicio))&&Number.isFinite(Number(r.fin))&&
+  pos.pk>=Math.min(Number(r.inicio),Number(r.fin))&&pos.pk<=Math.max(Number(r.inicio),Number(r.fin))&&
+  Number.isFinite(stamp)&&stamp>=Number(r.inicioMs));
+ return matches.length?matches[matches.length-1]:null;
+}
+
 // 0.8.3: grafico por tramos de evidencia, NO calificador de infracciones.
 function claseVel0835(v,limitValue,confianza){
  if(!Number.isFinite(v)||!confianza||!Number.isFinite(limitValue))return 'sin_cotejo';
@@ -2406,11 +2452,12 @@ function claseVel0835(v,limitValue,confianza){
 }
 function resumenVel0835(rows){
  const data=Array.isArray(rows)?rows:[];
- const out={total:data.length,dentro:0,revisar:0,superacion_posible:0,sin_cotejo:0,cortes:0,modo50:0};
+ const out={total:data.length,dentro:0,revisar:0,superacion_posible:0,sin_cotejo:0,cortes:0,modo50:0,tramo50:0};
  for(let i=0;i<data.length;i++){
   const r=data[i],k=['dentro','revisar','superacion_posible'].includes(r?.estado)?r.estado:'sin_cotejo';
   out[k]++;
   if(r?.modo50===true)out.modo50++;
+  if(r?.tramo50===true)out.tramo50++;
   if(i>0&&Number.isFinite(r?.t)&&Number.isFinite(data[i-1]?.t)&&r.t-data[i-1].t>20000)out.cortes++;
  }
  return out;
@@ -2423,7 +2470,7 @@ function dibujarVel0835(rows){
  if(report)report.textContent='Lecturas: '+summary.total+' · Dentro de referencia: '+summary.dentro+
   ' · Revisar: '+summary.revisar+' · Posibles superaciones: '+summary.superacion_posible+
   ' · Sin cotejo confiable: '+summary.sin_cotejo+' · Cortes GPS >20 s: '+summary.cortes+
-  ' · Modo 50 km/h: '+summary.modo50+'. Marrón punteado: precaución provisoria de velocidad; naranja punteado: solo muestras con modo activado por orden de Transporte. Tramos PK pendientes de tabla oficial. No acredita infracciones ni cumplimiento.';
+  ' · Modo 50 general: '+summary.modo50+' · Tramo 50 notificado: '+summary.tramo50+'. Marrón punteado: precaución provisoria de velocidad; naranja punteado: 50 km/h bajo disposición manual general o dentro de PK notificados. No acredita infracciones ni cumplimiento.';
  if(!points.length){
   // La orden manual puede estar activa antes de recibir el primer dato GPS.
   // Mostrar una referencia sin inventar muestras, tiempos ni PK.
@@ -2443,7 +2490,7 @@ function dibujarVel0835(rows){
  const palette={dentro:'#168044',revisar:'#e68a12',superacion_posible:'#c72c35',sin_cotejo:'#0b8196'};
  const valid=p=>Number.isFinite(p?.t)&&Number.isFinite(p?.v)&&p.v>=0;
  const connected=(a,b)=>{
-   if(!valid(a)||!valid(b)||b.t<=a.t||b.t-a.t>20000||a.modo50!==b.modo50)return false;
+   if(!valid(a)||!valid(b)||b.t<=a.t||b.t-a.t>20000||a.modo50!==b.modo50||a.tramo50!==b.tramo50)return false;
    if(Number.isFinite(a.pkMeters)&&Number.isFinite(b.pkMeters)&&Math.abs(b.pkMeters-a.pkMeters)>300)return false;
    // Lecturas muy alejadas o sin continuidad temporal no se conectan por conjetura.
    return true;
@@ -2493,7 +2540,7 @@ function dibujarVel0835(rows){
  '<text x="373" y="186" font-size="11" fill="#0b8196">● sin cotejo</text>'+
  '<text x="46" y="202" font-size="10" fill="#111827">- - H21</text>'+
  '<text x="114" y="202" font-size="10" fill="#80613d">- - Precaución provisoria de velocidad</text>'+
- '<text x="46" y="220" font-size="10" fill="#d97706">- - 50 km/h (orden)</text>'+
+ '<text x="46" y="220" font-size="10" fill="#d97706">- - 50 km/h (notificación/orden)</text>'+
  '<text x="208" y="220" font-size="10" fill="#64748b">- - Límite efectivo estimado</text>'+
  '<text x="468" y="242" font-size="10" fill="#475569">'+start+' a '+end+'</text>';
 }
@@ -2513,6 +2560,7 @@ function speedGraph0732(a,p,pos,fixed,speed){
  const pkOK=!!pos&&pos.kind!=='PK MANUAL'&&Number.isFinite(pos.pk)&&
     Number.isFinite(pos.accuracy)&&pos.accuracy<=100;
  const dir=direction();
+ const tramo50=!modo50&&gpsOK&&pkOK?tramoNotificado50_0836(a,pos,dir,p.time):null;
  const base=pkOK&&dir?limit(pos.pk):null;
  const permanent=base&&Number(base.max_pasajeros_kmh)>0?Number(base.max_pasajeros_kmh):null;
  let temporary=null;
@@ -2528,16 +2576,16 @@ function speedGraph0732(a,p,pos,fixed,speed){
   }catch(_){temporary=null}
  }
  const refs=[];
- if(modo50)refs.push(50);
+ if(modo50||tramo50)refs.push(50);
  if(gpsOK&&pkOK&&Number.isFinite(permanent))refs.push(permanent);
  if(gpsOK&&pkOK&&Number.isFinite(temporary))refs.push(temporary);
  const effective=gpsOK&&refs.length?Math.min(...refs):null;
  const estado=claseVel0835(speed,effective,gpsOK);
  const record={t:p.time,v:Math.round(speed*10)/10,l:!modo50&&gpsOK&&pkOK?permanent:null,
-  lc:modo50?50:null,lp:temporary,le:effective,modo50,
+  lc:modo50||tramo50?50:null,lp:temporary,le:effective,modo50,tramo50:!!tramo50,
   estado,pk:pkt(pos?.pk),pkMeters:pkOK?Math.round(pos.pk):null,
   gpsAccuracy:Math.round(p.accuracy),pkAccuracy:pkOK?Math.round(pos.accuracy):null,
-  rule:modo50?'MODO-50':base?.id||''};
+  rule:modo50?'MODO-50':tramo50?'TRAMO50-NOTIFICADO-'+tramo50.id:base?.id||'',referenciaTramo50:tramo50?.referencia||null};
  speedSeries0732.push(record);
  if(speedSeries0732.length>1300)speedSeries0732.splice(0,speedSeries0732.length-1300);
  try{localStorage.setItem(store,JSON.stringify(speedSeries0732))}catch(_){}
@@ -2689,6 +2737,14 @@ function evaluate(p,pos){
  speedGraph0732(a,p,pos,fixed,speed);
  q('speedCompare0732').textContent='Velocidad GPS: '+(speed===null?'sin lectura':speed.toFixed(1)+' km/h')+' · Límite H21 documental: '+(fixed?fixed.max_pasajeros_kmh+' km/h ('+fixed.id+')':'sin determinación')+' · Diferencia: '+(speed!==null&&fixed?(speed-fixed.max_pasajeros_kmh).toFixed(1)+' km/h':'sin cotejo')+' · Pendiente verificar PK/vía.';
  q('permanent0730').textContent=fixed?'Velocidad H21 pasajero, solo condición ordinaria: '+fixed.max_pasajeros_kmh+' km/h · '+fixed.id+' · '+(fixed.causa||'tramo general')+' (documental, no aviso de seguridad).':'Sin regla permanente incondicional verificable para el PK estimado y sentido actual.';
+ const tr50=tramoNotificado50_0836(a,pos,direction(),p.time);
+ if(tr50){
+  q('speedCompare0732').textContent+=' · TRAMO NOTIFICADO 50 km/h: PK '+pkt(tr50.inicio)+' a '+pkt(tr50.fin)+' · '+tr50.referencia+' (verificar posición y notificación).';
+  const gpsOK=Number.isFinite(p.accuracy)&&p.accuracy<=25&&Number.isFinite(pos?.accuracy)&&pos.accuracy<=100&&pos.kind!=='PK MANUAL';
+  const key=a.id+':termico:'+tr50.id;
+  streak[key]=gpsOK&&speed!==null&&speed>55?(streak[key]||0)+1:0;
+  if(streak[key]===3)registerSpeedAlert0732(a,p,pos,50,speed,'Notificación térmica '+tr50.referencia+' · indicio GPS sin certificación');
+ }
  if(fixed&&speed!==null){
   const key=a.id+':perm:'+fixed.id;
   streak[key]=speed>fixed.max_pasajeros_kmh+5?(streak[key]||0)+1:0;
@@ -3736,7 +3792,7 @@ setInterval(()=>{
     [['compared','Movimientos comparados con H21'],['stations','Estaciones observadas'],['stops','Detenciones extraordinarias'],['notes','Novedades'],['gpsLoss','Interrupciones GPS'],['networkLoss','Interrupciones de red'],['signOK','Carteles correctos constatados'],['signBad','Carteles con anomalías'],['signMiss','Carteles faltantes'],['signUnseen','Carteles no observados'],['signNoControl','Sin control visual / verificar'],['unverified','Movimientos sin comparación H21']].forEach(([k,t])=>makeTile(grid,k,t));
     const caption=document.createElement('p');caption.className='small';caption.textContent='Distribución de horarios reales frente al H21 · movimientos cotejables';
     const colors=document.createElement('div');colors.style.cssText='display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:9px 0';
-    for(const [k,color] of [['celeste','#159ad1'],['verde','#21864a'],['amarillo','#c9a227'],['naranja','#e87922'],['rojo','#d32626'],['violeta','#7e22ce']]){
+    for(const [k,color] of [['celeste','#159ad1'],['verde','#21864a'],['naranja','#e87922'],['rojo','#d32626'],['violeta','#7e22ce']]){
       const cell=document.createElement('div');cell.style.cssText='border-left:5px solid '+color+';background:#f7f9fa;padding:7px;font-size:12px';
       const label=document.createElement('span');label.textContent=k+': ';
       const val=document.createElement('b');val.textContent='—';metric[k]=val;cell.append(label,val);colors.appendChild(cell);
@@ -3812,7 +3868,6 @@ setInterval(()=>{
     metric.signNoControl.textContent=String(signs.filter(x=>['no_controlado','sin_verificar'].includes(x.result)).length);
     const unchecked=moves.length-compared.length;
     metric.unverified.textContent=String(unchecked);
-    metric.amarillo.textContent=String(unchecked);
     Object.keys(colors).forEach(k=>metric[k].textContent=String(colors[k]));
     let seenViolet=[];try{seenViolet=JSON.parse(localStorage.getItem('audit_bn_violet_alerts_0763_'+a.id)||'[]');if(!Array.isArray(seenViolet))seenViolet=[]}catch(_){seenViolet=[]}
     const violetCount=seenViolet.filter(x=>x&&(!x.auditId||x.auditId===a.id)).length;
@@ -3823,7 +3878,7 @@ setInterval(()=>{
       'Carteles no observados: '+signs.filter(x=>x.result==='no_observado').length+' (NO acreditan ausencia física); sin control/sin verificar: '+signs.filter(x=>['no_controlado','sin_verificar'].includes(x.result)).length+'. ' +
       'Carteles antiguos sin vínculo a una auditoría: '+withoutLink+' (no contabilizados). '+
       'Señales: pendientes de control documentado. '+
-      'Amarillo: movimiento sin comparación H21, no constituye nivel de demora; un 0 indica ausencia de registros, no cumplimiento acreditado. Violeta: demora real >+5:00 y persistente en historial, superpuesta a rojo. ';
+      'Los movimientos sin comparación H21 se muestran como cobertura pendiente separada, sin color de demora; un 0 indica ausencia de registros, no cumplimiento acreditado. Violeta: alerta histórica registrada, diferenciada de las demoras del servicio. ';
     el('statsStorage0739').textContent=storedProblem||('Captura: '+count.gps+' períodos sin GPS ('+count.seconds+
       ' segundos cerrados), '+count.network+' sin red; '+count.open+' interrupción(es) GPS abierta(s).');
     const print=el('reportTech0739');
@@ -6081,8 +6136,8 @@ function mount(){
  const gps=$('autoPanel0728'),speeds=$('integral0730');if(!gps||!speeds)return;
  if(!$('modo50Panel0831')){
   const div=document.createElement('section');div.id='modo50Panel0831';
-  const head=document.createElement('h3');head.textContent='Modo excepcional · techo general 50 km/h';
-  const intro=document.createElement('p');intro.textContent='Solo por disposición expresa de Transporte. Suspende las comparaciones horarias H21, mantiene GPS de velocidad y verificación de carteles. No anula otras precauciones más restrictivas. Los tramos por temperatura de vía están pendientes de corroboración.';
+  const head=document.createElement('h3');head.textContent='Modo general 50 km/h · distinto de tramos por temperatura';
+  const intro=document.createElement('p');intro.textContent='Reservado para una orden expresa que alcance a toda la auditoría. NO usar para una restricción por temperatura limitada entre PK: cargarla arriba en Tramos notificados. Este modo general suspende las comparaciones H21; conserva velocidades y carteles.';
   const label=document.createElement('label');label.textContent='Referencia de la disposición / comunicación de Transporte';
   const entry=document.createElement('input');entry.id='modo50Referencia0831';entry.placeholder='Ej.: disposición recibida, fecha, hora y autoridad';entry.autocomplete='off';label.appendChild(entry);
   const button=document.createElement('button');button.id='modo50Activar0831';button.type='button';button.textContent='Activar modo excepcional 50 km/h';
@@ -6166,10 +6221,11 @@ function build(a,moves,events,samples){
  const speeds=samples.filter(x=>Number.isFinite(Number(x.t))&&Number.isFinite(Number(x.v)));
  const max=speeds.length?Math.max(...speeds.map(x=>Number(x.v))):null;
  const points50=speeds.filter(x=>x.modo50===true);
+ const pointsTramo=speeds.filter(x=>x.tramo50===true);
  const countAlerts=events.filter(e=>e.kind==='novedad'&&e.source==='gps-modo50-0831').length;
  const h=document.createElement('p');h.className='detalle0833';
  h.textContent='GPS velocidad: '+speeds.length+' muestras almacenadas · máxima muestra '+(max===null?'no registrada':max.toFixed(1)+' km/h')+
- ' (SIN verificación instrumental) · muestras bajo modo 50: '+points50.length+
+ ' (SIN verificación instrumental) · muestras bajo modo 50 general: '+points50.length+' · muestras en tramo 50 notificado: '+pointsTramo.length+
  ' · posibles superaciones modo 50 pendientes de corroborar: '+countAlerts+
  '. No registrar muestras NO equivale a circulación conforme.';
  root.appendChild(h);
@@ -6177,6 +6233,12 @@ function build(a,moves,events,samples){
  if(Array.isArray(mode.cambios)&&mode.cambios.length){
   section(root,'Disposiciones excepcionales 50 km/h',['Momento','Cambio','Referencia'],mode.cambios.map(x=>[dt(Date.parse(x.fecha)),x.tipo,x.referencia]));
  }
+ const tramos=Array.isArray(a.restriccionesTermicas0836)?a.restriccionesTermicas0836:[];
+ section(root,'Tramos 50 km/h notificados por temperatura',['Desde PK','Hasta PK','Sentido','Referencia recibida','Alta','Estado / levantamiento'],tramos.map(x=>[
+  Math.floor(x.inicio/1000)+'/'+String(x.inicio%1000).padStart(3,'0'),
+  Math.floor(x.fin/1000)+'/'+String(x.fin%1000).padStart(3,'0'),x.sentido,x.referencia,
+  dt(x.inicioMs),x.activo?'Vigente en esta auditoría':'Finalizado '+dt(x.finMs)+' · '+(x.referenciaFin||'')
+ ]));
  section(root,'Movimientos horarios H21 documentados',['Momento','Estación','Movimiento','Real','H21','Desfase'],movements.map(x=>[
   dt(x.time),x.station,x.move,x.actual||'—',x.planned||'—',fmtDiff(x.diff)
  ]));
@@ -6247,10 +6309,15 @@ function snapshot(a,records,events,samples,violet){
  const move=rec.filter(r=>r.kind==='movimiento076'),sign=rec.filter(r=>r.kind==='cartel076');
  const stops=evt.filter(r=>r.kind==='detencion'),news=evt.filter(r=>r.kind==='novedad');
  const gps=(aid&&Array.isArray(samples)?samples:[]).filter(r=>r&&(!r.auditId||r.auditId===aid)&&Number.isFinite(r.t)).slice().sort((x,y)=>x.t-y.t);
- const h21={celeste:0,verde:0,amarillo:0,naranja:0,rojo:0,violeta:0};
+ const h21={celeste:0,verde:0,naranja:0,rojo:0,violeta:0};
+ const sinH21=[];
  for(const r of move){
   const d=r.diff;
-  if(!Number.isFinite(d)||!r.planned){h21.amarillo++;continue}
+  if(!Number.isFinite(d)||!r.planned){
+   sinH21.push({estacion:String(r.station||'Estación sin identificar'),movimiento:String(r.move||'Movimiento sin identificar'),
+     horaReal:String(r.actual||'sin hora'),motivo:!r.planned?'No se encontró horario H21 para este servicio, estación y tipo de movimiento en los datos cargados':'No se pudo calcular una diferencia horaria válida'});
+   continue;
+  }
   if(d<0)h21.celeste++;
   else if(d<180)h21.verde++;
   else if(d<=300)h21.naranja++;
@@ -6294,7 +6361,7 @@ function snapshot(a,records,events,samples,violet){
  const high=gps.filter(x=>Number.isFinite(x.v)).reduce((v,x)=>Math.max(v,x.v),-Infinity);
  return {id:aid,tren:a?.tren||'',fecha:a?.fecha||'',estado:a?.state||'',
    estaciones:new Set(move.map(r=>r.station).filter(Boolean)).size,movimientos:move.length,
-   comparados:checked.length,porcentajeH21:move.length?Math.round(100*checked.length/move.length):null,h21,carteles:sign.length,signs,novedades:news.length,
+   comparados:checked.length,porcentajeH21:move.length?Math.round(100*checked.length/move.length):null,h21,sinH21,carteles:sign.length,signs,novedades:news.length,
    detenciones:stops.length,detencionesConDuracion:lengths.length,detencionSegundos:stopSeconds,
    permanencias:dwell.length,permanenciaSegundos:dwell.reduce((x,y)=>x+y.seconds,0),
    permanenciaMayor:dwell.reduce((max,x)=>!max||x.seconds>max.seconds?x:max,null),
@@ -6358,18 +6425,24 @@ function build(a,data){
  metric(cards,'Modo excepcional · muestras / cambios',data.velocidad.modo50+' / '+data.modo50Cambios);
  root.appendChild(cards);
  const groups=make('div',undefined,'dashGroups0836');
- bars(groups,'Horarios H21 · seis indicadores',[
+ bars(groups,'Horarios H21 · clasificación de tiempos (sin datos faltantes)',[
   {label:'Celeste · adelanto',n:data.h21.celeste,color:'#159ad1'},
   {label:'Verde · <3:00',n:data.h21.verde,color:'#21864a'},
-  {label:'Amarillo · sin H21',n:data.h21.amarillo,color:'#eab308'},
   {label:'Naranja · 3–5:00',n:data.h21.naranja,color:'#e87922'},
   {label:'Rojo · >5:00',n:data.h21.rojo,color:'#d32626'},
   {label:'Violeta · alerta histórica',n:data.h21.violeta,color:'#7e22ce'}
  ]);
- bars(groups,'Cobertura horaria · datos registrados',[
+ bars(groups,'Cobertura horaria · datos registrados (no es una escala de demoras)',[
   {label:'Con H21 cotejable',n:data.comparados,color:'#21864a'},
-  {label:'Sin H21 cotejable',n:data.movimientos-data.comparados,color:'#eab308'}
+  {label:'Sin H21 cotejable · pendiente',n:data.sinH21.length,color:'#64748b'}
  ]);
+ if(data.sinH21.length){
+  const detail=make('details',undefined,'dashGroup0836'),heading=make('summary','Revisar '+data.sinH21.length+' movimiento(s) sin comparación H21');
+  detail.appendChild(heading);
+  detail.appendChild(make('p','No se asigna color de puntualidad ni se inventa un horario. Revisá la carga H21 del servicio, estación y tipo de movimiento.','dashMeta0836'));
+  for(const m of data.sinH21){detail.appendChild(make('p',m.estacion+' · '+m.movimiento+' · hora real '+m.horaReal+' · '+m.motivo,'dashMeta0836'));}
+  groups.appendChild(detail);
+ }
  bars(groups,'Carteles · resultado visual documentado',[
   {label:'Visto / correcto',n:data.signs.visto,color:'#168044'},
   {label:'Anomalía',n:data.signs.anomalia,color:'#d97706'},
@@ -6392,7 +6465,7 @@ function build(a,data){
  ];
  bars(groups,'Permanencia, detenciones y cortes',stopBar);
  root.appendChild(groups);
- root.appendChild(make('p','Los seis colores H21 describen tiempos observados; violeta es alerta histórica independiente, no otro movimiento. '+
+ root.appendChild(make('p','Los colores de puntualidad H21 solo se asignan cuando existe comparación real-teórica; violeta es alerta histórica independiente, no otro movimiento. Los movimientos sin H21 aparecen en cobertura documental gris y no como demoras. '+
   'Los colores de velocidad clasifican muestras GPS, no prueban infracciones ni cumplimiento. '+
   '«No observado» no significa «faltante». El 100% H21 se refiere a movimientos registrados, NO al total de estaciones. ' +
   'Las muestras con precisión nominal GPS/PK no equivalen a velocidades cotejadas. Los intervalos entre lecturas GPS y episodios de pérdida del seguimiento se calculan de forma distinta; no se suman entre sí. ' +
@@ -6673,6 +6746,166 @@ function organize(){
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',organize,{once:true});
 else organize();
 setInterval(organize,3500);
+})();
+</script>
+
+<style id="informeLecturaMovil0839Css">
+/* 0.8.3 · Lectura del informe en móvil: solo presentación, sin tocar datos ni A4 impreso. */
+#informeAviso0839{display:none}
+@media screen and (max-width:700px){
+ #informeAviso0839{display:block;margin:10px 0;padding:10px 12px;background:#eef8fa;color:#144a5b;border-left:4px solid #177a89;border-radius:7px;font-size:13px;line-height:1.5}
+ #printReport0720 .reporteTablaDeslizable0839{display:block;max-width:100%;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;border:1px solid #dbe5eb;border-radius:8px;margin:8px 0 14px}
+ #printReport0720 .reporteTablaDeslizable0839 table{min-width:720px!important;width:720px!important;table-layout:auto!important;font-size:13px!important}
+ #printReport0720 .reporteTablaDeslizable0839 th,
+ #printReport0720 .reporteTablaDeslizable0839 td{font-size:13px!important;min-width:68px;max-width:230px;padding:9px 8px!important;line-height:1.5;overflow-wrap:anywhere;word-break:normal}
+ #printReport0720 #informeDetalle0833 .detalle0833,
+ #printReport0720 #informeAnexo0837 p{font-size:13px;line-height:1.6}
+}
+@media print{
+ #informeAviso0839{display:none!important}
+ #printReport0720 .reporteTablaDeslizable0839{display:block!important;overflow:visible!important;max-width:none!important;border:0!important;border-radius:0!important;margin:0!important}
+ #printReport0720 .reporteTablaDeslizable0839 table{min-width:0!important;width:100%!important;table-layout:fixed!important}
+}
+</style>
+<script id="informeLecturaMovil0839Js">
+/* Adapta tablas existentes sin modificarlas; envuelve también las que se regeneran. */
+(function(){
+'use strict';
+function adaptar(){
+ const report=document.getElementById('printReport0720');if(!report)return;
+ if(!document.getElementById('informeAviso0839')){
+  const note=document.createElement('p');note.id='informeAviso0839';
+  note.textContent='Lectura en celular: deslizá cada tabla a los costados para ver todas las columnas. La impresión A4 conserva su distribución original.';
+  const header=report.querySelector('h2');
+  if(header)header.after(note);else report.prepend(note);
+ }
+ for(const id of ['informeDetalle0833','informeAnexo0837']){
+  const section=document.getElementById(id);if(!section||!report.contains(section))continue;
+  for(const table of section.querySelectorAll('table')){
+   if(table.parentElement?.classList.contains('reporteTablaDeslizable0839'))continue;
+   const wrap=document.createElement('div');wrap.className='reporteTablaDeslizable0839';
+   wrap.setAttribute('role','region');wrap.setAttribute('aria-label','Tabla desplazable del informe');
+   wrap.setAttribute('tabindex','0');
+   table.parentNode.insertBefore(wrap,table);wrap.appendChild(table);
+  }
+ }
+}
+function iniciar(){
+ const report=document.getElementById('printReport0720');if(!report)return;
+ adaptar();
+ const observer=new MutationObserver(()=>adaptar());
+ observer.observe(report,{childList:true,subtree:true});
+ window.AuditoriaInformeLectura0839={adaptar};
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',iniciar,{once:true});else iniciar();
+})();
+</script>
+
+
+<style id="tramos50Notificados0836css">
+#tramos50Notificados0836{border:2px solid #d97706;border-radius:12px;background:#fffbeb;padding:13px;margin:12px 0}
+#tramos50Notificados0836 h3{font-size:17px;margin:0 0 7px;color:#92400e}
+#tramos50Notificados0836 .tramoFila{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+#tramos50Notificados0836 label{font-size:13px;margin:7px 0 3px;display:block}
+#tramos50Notificados0836 input,#tramos50Notificados0836 select{width:100%;font-size:16px}
+#tramos50Notificados0836 .tramoRegistrar{background:#a45c03;color:white;margin:9px 0}
+#tramos50Notificados0836 .tramoTerminar{background:#334155;color:white;padding:7px}
+#tramos50Notificados0836 .tramoItem{border-top:1px solid #f3cf83;padding:7px 0;font-size:13px;overflow-wrap:anywhere}
+#tramos50Notificados0836 .tramoError{color:#991b1b;font-weight:700}
+#tramos50Notificados0836 .tramoOk{color:#166534;font-weight:700}
+@media print{#tramos50Notificados0836{display:none!important}}
+</style>
+<script id="tramos50Notificados0836Js">
+/* 0.8.3 experimental: notificaciones termicas por PK ingresadas manualmente.
+   No calcula temperatura, vigencia oficial ni certifica posicion/velocidad GPS. */
+(function(){
+'use strict';
+const q=id=>document.getElementById(id),sessionKey='auditoria_bn_0728_sesion';
+const audit=()=>window.AuditoriaGPS0728?.getActive?.()||null;
+const format=n=>Math.floor(n/1000)+'/'+String(n%1000).padStart(3,'0');
+const pk=v=>{
+ const m=/^(\d{1,3})(?:\s*[/+]\s*(\d{3}))?$/.exec(String(v??'').trim());
+ return m?Number(m[1])*1000+Number(m[2]||0):null;
+};
+function list(){const a=audit();return Array.isArray(a?.restriccionesTermicas0836)?a.restriccionesTermicas0836:[]}
+function save(a){localStorage.setItem(sessionKey,JSON.stringify(a))}
+function add(inicio,fin,referencia,sentido){
+ const a=audit(),p1=pk(inicio),p2=pk(fin),ref=String(referencia||'').trim(),dir=String(sentido||'').trim();
+ if(!a||a.state!=='en_curso')return {ok:false,error:'Primero iniciá una auditoría.'};
+ if(p1===null||p2===null||p1===p2)return {ok:false,error:'Indicá dos PK distintos (por ejemplo 11/000 y 12/500).'};
+ if(ref.length<5)return {ok:false,error:'Ingresá la referencia de la notificación recibida, fecha u origen.'};
+ if(!['asc','desc','ambos'].includes(dir))return {ok:false,error:'Seleccioná el sentido de circulación notificado.'};
+ if(!Array.isArray(a.restriccionesTermicas0836))a.restriccionesTermicas0836=[];
+ if(a.restriccionesTermicas0836.some(x=>x.activo&&x.inicio===p1&&x.fin===p2&&x.sentido===dir))
+  return {ok:false,error:'Ese mismo tramo y sentido ya están activos. Finalizá el anterior antes de reemplazarlo.'};
+ const t=Date.now();
+ a.restriccionesTermicas0836.push({
+  id:String(t)+'-'+a.restriccionesTermicas0836.length,inicio:p1,fin:p2,
+  sentido:dir,limiteKmh:50,referencia:ref,inicioMs:t,activo:true,
+  origen:'notificacion_manual_recibida_por_auditor',verificacion:'pendiente'
+ });
+ save(a);render();
+ return {ok:true};
+}
+function close(id,referencia){
+ const a=audit(),ref=String(referencia||'').trim();
+ if(!a||a.state!=='en_curso')return {ok:false,error:'No hay auditoría activa.'};
+ const r=list().find(x=>x.id===id&&x.activo===true);
+ if(!r)return {ok:false,error:'El tramo ya no está activo.'};
+ if(ref.length<5)return {ok:false,error:'Para cerrar, registrá la referencia del levantamiento de la precaución.'};
+ r.activo=false;r.finMs=Date.now();r.referenciaFin=ref;
+ save(a);render();return {ok:true};
+}
+function render(){
+ const panel=q('tramos50Notificados0836'),a=audit();if(!panel)return;
+ const lista=q('tramos50Lista0836'),status=q('tramos50Estado0836');
+ const disabled=!a||a.state!=='en_curso';
+ for(const id of ['tramos50Inicio0836','tramos50Fin0836','tramos50Ref0836','tramos50Sentido0836','tramos50Agregar0836'])q(id).disabled=disabled;
+ if(disabled)status.textContent='Iniciá una auditoría para guardar nuevos tramos. Los anteriores permanecen en su historial.';
+ const regs=list();lista.replaceChildren();
+ if(!regs.length){lista.textContent='Sin tramos notificados registrados para este servicio.';return;}
+ for(const r of regs){
+  const item=document.createElement('div');item.className='tramoItem';
+  const title=document.createElement('strong');title.textContent='50 km/h · PK '+format(r.inicio)+' a '+format(r.fin)+' · '+(r.sentido==='ambos'?'ambos sentidos':r.sentido==='asc'?'ascendente':'descendente');item.appendChild(title);
+  const info=document.createElement('div');info.textContent='Notificación: '+r.referencia+' · '+(r.activo?'ACTIVO':'Finalizado · '+(r.referenciaFin||'sin referencia'));item.appendChild(info);
+  if(r.activo&&!disabled){
+   const action=document.createElement('button');action.type='button';action.className='tramoTerminar';action.textContent='Finalizar este tramo';action.addEventListener('click',()=>{
+    const ref=prompt('Referencia de levantamiento de la precaución de PK '+format(r.inicio)+' a '+format(r.fin)+':');
+    if(ref===null)return;
+    const result=close(r.id,ref);
+    status.textContent=result.ok?'Tramo finalizado; el historial permanece.':result.error;
+    status.className=result.ok?'tramoOk':'tramoError';
+   });item.appendChild(action);
+  }
+  lista.appendChild(item);
+ }
+}
+function mount(){
+ const gps=q('autoPanel0728');if(!gps||q('tramos50Notificados0836'))return;
+ const panel=document.createElement('section');panel.id='tramos50Notificados0836';
+ panel.innerHTML='<h3>Restricción por temperatura · 50 km/h por tramos notificados</h3>'+
+ '<p class="small">Cargá únicamente los PK y el sentido de la notificación recibida en estación o a bordo. Sin tramos predeterminados. H21 continúa registrándose. La comparación GPS es un indicio sujeto a comprobación.</p>'+
+ '<div class="tramoFila"><label>PK inicial<input id="tramos50Inicio0836" placeholder="Ej. 11/000" inputmode="text"></label>'+
+ '<label>PK final<input id="tramos50Fin0836" placeholder="Ej. 12/500" inputmode="text"></label></div>'+
+ '<label>Sentido informado<select id="tramos50Sentido0836"><option value="asc">Ascendente</option><option value="desc">Descendente</option><option value="ambos">Ambos sentidos</option></select></label>'+
+ '<label>Referencia de notificación / fecha / comunicación<input id="tramos50Ref0836" placeholder="Ej. Aviso de estación, hora, autoridad" autocomplete="off"></label>'+
+ '<button type="button" id="tramos50Agregar0836" class="tramoRegistrar">Registrar tramo 50 km/h</button>'+
+ '<p id="tramos50Estado0836" role="status" aria-live="polite"></p><div id="tramos50Lista0836"></div>'+
+ '<p class="small">No modifica otros límites más restrictivos ni dicta instrucciones operativas. Para dejar sin efecto un tramo, registrá su levantamiento. Los datos no se transfieren automáticamente a otro servicio.</p>';
+ const old=q('modo50Panel0831');
+ if(old&&old.parentElement===gps)gps.insertBefore(panel,old);else gps.appendChild(panel);
+ const current=audit();
+ q('tramos50Sentido0836').value=['asc','desc'].includes(current?.direction)?current.direction:'asc';
+ q('tramos50Agregar0836').addEventListener('click',()=>{
+  const result=add(q('tramos50Inicio0836').value,q('tramos50Fin0836').value,q('tramos50Ref0836').value,q('tramos50Sentido0836').value);
+  const status=q('tramos50Estado0836');status.textContent=result.ok?'Tramo registrado para este servicio. Auditar solo con PK y GPS confiables; verificar notificación.':result.error;
+  status.className=result.ok?'tramoOk':'tramoError';
+  if(result.ok){q('tramos50Inicio0836').value='';q('tramos50Fin0836').value='';q('tramos50Ref0836').value='';}
+ });
+ render();setInterval(render,5000);
+}
+window.AuditoriaTramosNotificados0836={add,close,list,parsePK:pk,render};
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
 })();
 </script>
 </body></html>
