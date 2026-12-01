@@ -30,7 +30,7 @@ async function main(){
   check('Conserva '+term,source.includes(term));
  const fix=source.slice(source.indexOf('<script id="limpiezaModulosJs0820">'),source.indexOf('</script>',source.indexOf('<script id="limpiezaModulosJs0820">')));
  check('Reorganizacion no escribe localStorage',!fix.includes('localStorage.setItem('));
- check('Sexto color amarillo representa falta de H21, no demora',source.includes("metric.amarillo.textContent=String(unchecked)")&&source.includes('Amarillo: movimiento sin comparación H21'));
+ check('Amarillo no figura en estadísticas H21 ni en tablero integral',!source.includes('metric.amarillo')&&!source.includes("['amarillo','#c9a227']")&&!source.includes('Amarillo: movimiento sin comparación H21'));
  check('Solo cotejo vigente y GPS/PK confiables permiten comparar provisoria',source.includes('if(gpsOK&&pkOK&&dir&&cotejoValido0830())')&&source.includes('const verify=cotejoValido0830();'));
  check('Modo 50 conserva referencias documentales inferiores verificadas',source.includes('function limiteMasRestrictivo50_0831(a,pos)')&&source.includes('speed<=effective')&&source.includes('return Math.min(...vals);'));
  check('Carteles automaticos exigen validacion por servicio',source.includes("if(window.AuditoriaCotejo0820?.verificado?.()!==true){"));
