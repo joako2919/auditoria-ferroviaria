@@ -377,7 +377,7 @@ body.app0733[data-view="mas"] #herramientasPanel0742{display:block!important}
 <p class="hint">PK no validado: verificar. PK manual activo durante 60 s.</p>
 <div class="buttons"><button type="button" id="setPk0730">Usar PK manual 60 s</button><button type="button" id="toggleSound0730" class="secondary">Activar avisos de ENSAYO</button><button type="button" class="light" id="testSound0730">Probar sonido/vibración</button></div>
 <label style="font-weight:500"><input type="checkbox" style="width:auto" id="verifyBulletin0730"> Verifiqué manualmente la vigencia y los límites del boletín provisorio utilizado en este servicio.</label>
-<details open><summary><b>Gráfico experimental · velocidad GPS frente al límite documental</b></summary><div class="scroll"><svg id="speedChart0732" viewBox="0 0 680 200" style="min-width:0;width:100%;height:auto" role="img" aria-label="Velocidad GPS y límite documental"></svg></div></details><div id="speedCompare0732" class="status" aria-live="polite">GPS: esperando datos · límite sujeto a validación de PK/vía.</div>
+<details open><summary><b>Gráfico experimental · velocidad GPS frente al límite documental</b></summary><div class="scroll"><svg id="speedChart0732" viewBox="0 0 680 230" style="min-width:0;width:100%;height:auto" role="img" aria-label="Velocidad GPS por tramos coloreados y límites documentales"></svg></div><div id="velResumen0835" class="status" aria-live="polite">Esperando muestras GPS válidas. Los colores son indicadores de revisión, no certifican cumplimiento ni infracción.</div></details><div id="speedCompare0732" class="status" aria-live="polite">GPS: esperando datos · límite sujeto a validación de PK/vía.</div>
 <div id="permanent0730" class="status">Velocidades permanentes: 29 reglas del H21 incorporadas como base independiente. Las condiciones especiales requieren comprobación manual.</div>
 <div id="provisional0730" class="status">Provisorias: importar PDF, Excel o JSON y verificar boletín antes de evaluar.</div>
 <div id="notice0730" class="status">Avisos automáticos de ensayo desactivados. Pueden habilitarse con el botón.</div>
@@ -2429,10 +2429,12 @@ function dibujarVel0835(rows){
  const Y=v=>165-v/max*135;
  const palette={dentro:'#168044',revisar:'#e68a12',superacion_posible:'#c72c35',sin_cotejo:'#0b8196'};
  const valid=p=>Number.isFinite(p?.t)&&Number.isFinite(p?.v)&&p.v>=0;
- const connected=(a,b)=>valid(a)&&valid(b)&&b.t>a.t&&b.t-a.t<=20000&&
-   a.modo50===b.modo50&&
-   Number.isFinite(a.pkMeters)&&Number.isFinite(b.pkMeters)?Math.abs(b.pkMeters-a.pkMeters)<=300:
-   valid(a)&&valid(b)&&b.t>a.t&&b.t-a.t<=20000&&a.modo50===b.modo50;
+ const connected=(a,b)=>{
+   if(!valid(a)||!valid(b)||b.t<=a.t||b.t-a.t>20000||a.modo50!==b.modo50)return false;
+   if(Number.isFinite(a.pkMeters)&&Number.isFinite(b.pkMeters)&&Math.abs(b.pkMeters-a.pkMeters)>300)return false;
+   // Lecturas muy alejadas o sin continuidad temporal no se conectan por conjetura.
+   return true;
+ };
  const line=(a,b,color,w=2.7,dashed='')=>'<line x1="'+X(a).toFixed(1)+'" y1="'+Y(points[a].v).toFixed(1)+
    '" x2="'+X(b).toFixed(1)+'" y2="'+Y(points[b].v).toFixed(1)+
    '" stroke="'+color+'" stroke-width="'+w+'" stroke-linecap="round"'+(dashed?' stroke-dasharray="'+dashed+'"':'')+'/>';
@@ -2528,7 +2530,13 @@ function speedGraph0732(a,p,pos,fixed,speed){
  try{localStorage.setItem(store,JSON.stringify(speedSeries0732))}catch(_){}
  dibujarVel0835(speedSeries0732);
 }
-window.AuditoriaVelocidades0835={classify:claseVel0835,snapshot:resumenVel0835,draw:dibujarVel0835};
+function restaurarGrafico0835(){
+ const a=active();if(!a?.id)return;
+ let rows=[];try{const data=JSON.parse(localStorage.getItem('auditoria_bn_0732_speed_history_'+a.id)||'[]');rows=Array.isArray(data)?data:[]}catch(_){}
+ dibujarVel0835(rows);
+}
+window.AuditoriaVelocidades0835={classify:claseVel0835,snapshot:resumenVel0835,draw:dibujarVel0835,restore:restaurarGrafico0835};
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',restaurarGrafico0835,{once:true});else restaurarGrafico0835();
 const active=()=>window.AuditoriaGPS0728?.getActive?.();
 const places=()=>window.AuditoriaGPS0728?.stations||[];
 function distance(a,b){
