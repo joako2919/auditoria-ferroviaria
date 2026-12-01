@@ -1342,6 +1342,8 @@ function preparePrint0720(){
  grid.appendChild(mode);
  if(typeof render==='function')render();if(typeof draw076==='function')draw076();
  window.AuditoriaCierre0830?.render?.();window.AuditoriaInforme0833?.render?.();
+ // Sin depender del temporizador: anexos y resumen integral actualizados inmediatamente antes del diálogo A4.
+ window.AuditoriaDashboard0836?.render?.();window.AuditoriaAnexo0837?.renderReport?.(true);
  window.print();
 }
 function updateTrend0720(){
@@ -3768,7 +3770,7 @@ setInterval(()=>{
     metric.amarillo.textContent=String(unchecked);
     Object.keys(colors).forEach(k=>metric[k].textContent=String(colors[k]));
     let seenViolet=[];try{seenViolet=JSON.parse(localStorage.getItem('audit_bn_violet_alerts_0763_'+a.id)||'[]');if(!Array.isArray(seenViolet))seenViolet=[]}catch(_){seenViolet=[]}
-    const violetCount=Math.max(compared.filter(x=>x.planned&&x.diff>300).length,seenViolet.length);
+    const violetCount=seenViolet.filter(x=>x&&(!x.auditId||x.auditId===a.id)).length;
     metric.violeta.textContent=String(violetCount);
     el('statsContext0739').textContent='Servicio '+a.tren+' · '+a.fecha+' · auditoría '+a.id+' · únicamente movimientos vinculados.';
     el('statsPending0739').textContent=
@@ -4096,7 +4098,7 @@ setInterval(()=>{
   }
   const purple=add(grid,'div',undefined,'porcentaje0743');purple.dataset.color='violeta';purple.style.setProperty('--color0743','#7e22ce');
   let violetSaved=[];try{violetSaved=JSON.parse(localStorage.getItem('audit_bn_violet_alerts_0763_'+audit.id)||'[]');if(!Array.isArray(violetSaved))violetSaved=[]}catch(_){violetSaved=[]}
-  const violetCount=Math.max(compared.filter(x=>x.planned&&x.diff>300).length,violetSaved.length);
+  const violetCount=violetSaved.filter(x=>x&&(!x.auditId||x.auditId===audit.id)).length;
   add(purple,'strong',count?violetCount+' alertas reales':(violetSaved.length?violetCount+' alertas históricas':'Sin registros'));
   add(purple,'span','Violeta: demora observada >+5:00; persiste aunque el tren recupere tiempo');
   const distinct=new Set(moves.map(x=>x.station).filter(Boolean)).size;
@@ -6193,7 +6195,8 @@ function snapshot(a,records,events,samples,violet){
  }
  const checked=move.filter(r=>Number.isFinite(r.diff)&&r.planned);
  const alerts=aid&&Array.isArray(violet)?violet.filter(x=>!x?.auditId||x.auditId===aid):[];
- h21.violeta=Math.max(checked.filter(r=>r.diff>300).length,alerts.length);
+ // Violeta es alerta registrada/persistida; una demora roja sin alerta histórica no se cuenta dos veces.
+ h21.violeta=alerts.length;
  const signs={visto:0,anomalia:0,faltante:0,no_observado:0,no_controlado:0,sin_verificar:0};
  for(const r of sign){
   const v=String(r.result||'');
