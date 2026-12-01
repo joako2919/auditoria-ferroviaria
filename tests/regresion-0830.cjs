@@ -310,6 +310,119 @@ async function main(){
   check('Carteles: boletines rectificados misma fecha tienen identidad independiente',documentSign.avisos);
   check('Carteles: aviso, inicio y fin mantienen identificadores distintos',documentSign.etapas);
 
+
+  // Secuencia GPS/PK realista en UI: aviso -> inicio -> fin; ambos sentidos.
+  // La prueba usa boletines ficticios, timestamp reciente y confirmación explícita.
+  const cartelesDinamicos=await page.evaluate(()=>{
+    const gps=window.AuditoriaGPS0728,api=window.AuditoriaCarteles0776;
+    const oldGet=gps.getActive,oldList=window.restrictionList076,oldBulletin=window.vigente080,
+      oldVerify=window.AuditoriaCotejo0820.verificado;
+    const oldRecords=records076.slice();
+    const output=[];
+    const sample=(a,pk,quality={})=>{
+      const entry={t:Date.now(),pk,gpsAccuracy:quality.gpsAccuracy??8,
+        pkAccuracy:quality.pkAccuracy??15,v:37.2,modo50:false};
+      localStorage.setItem('auditoria_bn_0732_speed_history_'+a.id,JSON.stringify([entry]));
+      api.tick();
+      return {
+        label:document.getElementById('alertaTitulo0776')?.textContent||'',
+        text:document.getElementById('estadoCarteles0778')?.textContent||'',
+        visible:!document.getElementById('alertaCartel0776')?.hidden
+      };
+    };
+    try{
+      for(const test of [
+        {name:'asc',id:'SIM-0834-ASC',train:'3101',range:['11/000','12/000'],
+          via:'ascendente',
+          steps:[{pk:'10/200',stage:'AVISO',choice:'visto'},
+            {pk:'10/250'},{pk:'10/500'},{pk:'10/750'},
+            {pk:'10/900',stage:'INICIO',choice:'no_visto'},
+            {pk:'11/100'},{pk:'11/350'},{pk:'11/600'},
+            {pk:'11/900',stage:'FIN',choice:'no_controlado'}]},
+        {name:'desc',id:'SIM-0834-DESC',train:'3102',range:['12/000','11/000'],
+          via:'descendente',
+          steps:[{pk:'12/800',stage:'AVISO',choice:'visto'},
+            {pk:'12/750'},{pk:'12/500'},{pk:'12/250'},
+            {pk:'12/100',stage:'INICIO',choice:'no_visto'},
+            {pk:'11/900'},{pk:'11/650'},{pk:'11/400'},
+            {pk:'11/100',stage:'FIN',choice:'no_controlado'}]}
+      ]){
+        const a={id:test.id,state:'en_curso',tren:test.train,fecha:'2026-12-01',
+          direction:test.name,marked:[]};
+        gps.getActive=()=>a;
+        window.AuditoriaCotejo0820.verificado=()=>true;
+        window.vigente080=()=>({id:test.id,fecha:'01/12/2026',archivo:'boletin-ficticio.pdf',
+          registros:[{tipo:'precaucion_velocidad',inicio:test.range[0],fin:test.range[1],
+            velocidad:40,via:test.via}]});
+        window.restrictionList076=()=>[{_fuente:'PDF 01/12/2026',_documentoId:test.id,
+          inicio:test.range[0],fin:test.range[1],velocidad:40,via:test.via}];
+        let reached=[],shown=[],texts=[];
+        for(const step of test.steps){
+          const view=sample(a,step.pk);texts.push(view.text);
+          if(step.stage){
+            reached.push(view.visible&&view.label.includes(step.stage));
+            const button=document.querySelector('#alertaCartel0776 button[data-v="'+step.choice+'"]');
+            if(view.visible&&button){
+              button.click();
+              document.getElementById('alertaGuardar0776').click();
+              shown.push(records076.filter(r=>r.auditId===a.id&&r.kind==='cartel076').at(-1)?.sign);
+            }
+          }
+        }
+        const rows=records076.filter(r=>r.auditId===a.id&&r.kind==='cartel076');
+        const auditKeys=new Set(rows.map(x=>x.controlKey0776));
+        // Volver a leer la misma PK no debe duplicar un cartel registrado.
+        sample(a,test.steps.at(-1).pk);
+        const afterRepeat=records076.filter(r=>r.auditId===a.id&&r.kind==='cartel076').length;
+        output.push({name:test.name,arrivals:reached,shown,keys:auditKeys.size,
+          rows:rows.map(r=>({sign:r.sign,result:r.result})),afterRepeat,
+          noLost:!texts.some(t=>t.includes('Error'))});
+      }
+      // Corte: salto de más de 300m entre posiciones nunca confirma cartel faltante.
+      const a={id:'SIM-0834-CORTE',state:'en_curso',tren:'3101',fecha:'2026-12-01',
+        direction:'asc',marked:[]};
+      gps.getActive=()=>a;
+      window.vigente080=()=>({fecha:'01/12/2026',archivo:'simulado.pdf'});
+      window.restrictionList076=()=>[{_fuente:'PDF 01/12/2026',_documentoId:'CORTE',
+        inicio:'11/000',fin:'12/000',velocidad:40,via:'ascendente'}];
+      window.AuditoriaCotejo0820.verificado=()=>true;
+      sample(a,'10/150');const jump=sample(a,'11/900');
+      const jumpRows=records076.filter(r=>r.auditId===a.id&&r.kind==='cartel076').length;
+      // No confiar en un GPS de hace más de 12 segundos ni en precisión deficiente.
+      localStorage.setItem('auditoria_bn_0732_speed_history_'+a.id,
+        JSON.stringify([{t:Date.now()-15000,pk:'11/900',gpsAccuracy:8,pkAccuracy:10,v:40}]));
+      api.tick();
+      const oldHidden=document.getElementById('alertaCartel0776').hidden;
+      localStorage.setItem('auditoria_bn_0732_speed_history_'+a.id,
+        JSON.stringify([{t:Date.now(),pk:'11/900',gpsAccuracy:50,pkAccuracy:10,v:40}]));
+      api.tick();
+      const badHidden=document.getElementById('alertaCartel0776').hidden;
+      const afterLost=records076.filter(r=>r.auditId===a.id&&r.kind==='cartel076').length;
+      return {output,jump:{text:jump.text,rows:jumpRows,afterLost,oldHidden,badHidden}};
+    }finally{
+      gps.getActive=oldGet;window.restrictionList076=oldList;
+      window.vigente080=oldBulletin;window.AuditoriaCotejo0820.verificado=oldVerify;
+      records076.splice(0,records076.length,...oldRecords);
+      for(const id of ['SIM-0834-ASC','SIM-0834-DESC','SIM-0834-CORTE'])
+        localStorage.removeItem('auditoria_bn_0732_speed_history_'+id);
+      window.__cartelActual0776=null;
+      document.getElementById('alertaCartel0776').hidden=true;
+    }
+  });
+  const asc=cartelesDinamicos.output.find(x=>x.name==='asc');
+  const desc=cartelesDinamicos.output.find(x=>x.name==='desc');
+  for(const [name,r] of [['ascendente',asc],['descendente',desc]]){
+    check('Carteles '+name+': las 3 etapas aparecen ante GPS sintético',r.arrivals.length===3&&r.arrivals.every(Boolean));
+    check('Carteles '+name+': aviso, inicio y fin se registran en orden',r.shown.join('|')==='aviso|inicio|fin'&&r.keys===3);
+    check('Carteles '+name+': visto, no observado y no controlado sin falsos faltantes',
+      r.rows.map(x=>x.result).join('|')==='correcto|no_observado|no_controlado');
+    check('Carteles '+name+': lectura repetida no duplica registro',r.afterRepeat===3);
+  }
+  check('Carteles tras salto GPS >300 m: alerta de salto sin atribuir ausencia',
+    cartelesDinamicos.jump.text.includes('salto de PK estimado')&&cartelesDinamicos.jump.rows===0);
+  check('Carteles GPS obsoleto o impreciso: no generar registros automáticos',
+    cartelesDinamicos.jump.oldHidden&&cartelesDinamicos.jump.badHidden&&cartelesDinamicos.jump.afterLost===0);
+
   check('Sin excepciones JavaScript en navegador',errors.length===0);
   if(errors.length)console.error('PAGE ERRORS',errors.slice(0,5));
   await page.close();
