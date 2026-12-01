@@ -634,7 +634,7 @@ function restrictionList076(){
  const b=readBases075(),older=Array.isArray(b.velocidades)?b.velocidades:[];
  const bulletin=typeof vigente080==='function'?vigente080():null;
  const now=Array.isArray(bulletin?.registros)?bulletin.registros.filter(x=>x?.tipo==='precaucion_velocidad'&&x.inicio&&x.fin&&Number(x.velocidad)>0):[];
- const all=now.map(x=>({...x,_fuente:'PDF '+(bulletin.fecha||'sin fecha')}))
+ const all=now.map(x=>({...x,_fuente:'PDF '+(bulletin.fecha||'sin fecha'),_documentoId:String(bulletin.id||bulletin.importado||bulletin.archivo||bulletin.fecha||'sin-identificar')}))
   .concat(older.filter(x=>x&&Number(x.velocidad)>0).map(x=>({...x,_fuente:'Base anterior'})));
  const seen=new Set();
  return all.filter(x=>{const k=[x.sentido||x.via||'',x.inicio||x.pk||'',x.fin||'',x.velocidad].join('|');if(seen.has(k))return false;seen.add(k);return true;});
@@ -5218,7 +5218,8 @@ function resolveSentido0779(a){
  if(expected&&expected!==saved)return {dir:null,reason:'La numeración del tren '+num+' no coincide con el sentido guardado.'};
  return {dir:saved,reason:''};
 }
-const key=(a,r,t)=>[a.id,r._fuente,r.inicio||r.pk,r.fin,r.velocidad,t].join('|');
+// Identidad documental evita atribuir un cartel controlado al PDF reemplazado del mismo día.
+const key=(a,r,t)=>[a.id,r._documentoId||r._fuente,r.inicio||r.pk,r.fin,r.velocidad,t].join('|');
 const inStore=(a,k)=>typeof records076!=='undefined'&&records076.some(x=>x.kind==='cartel076'&&x.auditId===a.id&&x.controlKey0776===k);
 let shown='',selected='',lastAudit='',lastPk=NaN;
 const pendientes=new Map();
