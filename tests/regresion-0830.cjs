@@ -468,6 +468,51 @@ async function main(){
     source.includes('muestra conservada SIN cotejo documental.')&&
     !source.includes('(!pos&&!modo50)||!Number.isFinite(p.time)'));
 
+
+  // Test adicional de integración del tablero y anexo documental 0.8.3.
+  const addon=await page.evaluate(()=>{
+    const gps=window.AuditoriaGPS0728,original=gps.getActive,api=window.AuditoriaAnexo0837;
+    const oldB=localStorage.getItem('audit_bn_bulletins_079'),
+          oldA=localStorage.getItem('audit_bn_0837_anexos_boletines'),
+          a={id:'SIM-0837',fecha:'2026-12-01',tren:'3112',direction:'asc',state:'en_curso'};
+    let out;
+    try{
+      gps.getActive=()=>a;
+      localStorage.setItem('audit_bn_bulletins_079',JSON.stringify([
+        {id:'OTRO-DIA',fecha:'30/11/2026',archivo:'viejo.pdf',registros:[]},
+        {id:'DOC-ACTUAL',fecha:'01/12/2026',archivo:'simulado.pdf',
+         registros:[{tipo:'precaucion_velocidad',via:'ascendente',inicio:'11/000',fin:'12/000',velocidad:40,motivo:'Obra simulada'}]}
+      ]));
+      api.updateEditor();
+      document.getElementById('anexoTrabajo0837').value='Trabajo SIMULADO DE 24 HORAS';
+      document.getElementById('anexoTransporte0837').value='Disposición SIMULADA DE TRANSPORTE';
+      document.getElementById('anexoGuardar0837').click();
+      api.renderReport(true);
+      const report=document.getElementById('informeAnexo0837')?.textContent||'';
+      const saved=JSON.parse(localStorage.getItem('audit_bn_0837_anexos_boletines')||'{}');
+      const snap=window.AuditoriaDashboard0836.snapshot(a,[
+       {kind:'movimiento076',auditId:a.id,diff:90,planned:'12:00'},
+       {kind:'movimiento076',auditId:'OTRA',diff:200,planned:'12:00'}],[],[
+       {t:10000,v:35,estado:'dentro'},{t:11000,v:40,estado:'sin_cotejo'}],[]);
+      out={same:api.source(a)?.id==='DOC-ACTUAL',
+       missing:api.source({...a,fecha:'2026-12-02'})===null,
+       saved:!!saved['DOC-ACTUAL']?.guardado,
+       report:report.includes('Trabajo SIMULADO DE 24 HORAS')&&report.includes('Disposición SIMULADA DE TRANSPORTE'),
+       noOther:!report.includes('viejo.pdf'),
+       coverage:snap.porcentajeH21===100&&snap.porcentajeVelocidad===50&&snap.movimientos===1};
+    }finally{
+      gps.getActive=original;
+      for(const [key,value] of [['audit_bn_bulletins_079',oldB],['audit_bn_0837_anexos_boletines',oldA]])
+        if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,value);
+      api.updateEditor();api.renderReport(true);
+    }
+    return out;
+  });
+  check('Anexo 0.8.3: selecciona boletín de la misma fecha',addon.same&&addon.missing&&addon.noOther);
+  check('Anexo 0.8.3: guarda transcripción local',addon.saved);
+  check('Informe A4 0.8.3: trabajos y Transporte en anexo',addon.report);
+  check('Dashboard 0.8.3: cobertura H21/GPS aislada por auditId',addon.coverage);
+
   check('Sin excepciones JavaScript en navegador',errors.length===0);
   if(errors.length)console.error('PAGE ERRORS',errors.slice(0,5));
   await page.close();
