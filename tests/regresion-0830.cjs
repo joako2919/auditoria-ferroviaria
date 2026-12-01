@@ -285,14 +285,18 @@ async function main(){
     q('tren').value='OTRO-SERVICIO';
     window.preparePrint0720();
     const cover=q('coverGrid0720').textContent;
+    const graphLegend=q('graphLegend076')?.textContent||'';
+    const graphStatus=q('auditStatus077')?.textContent||'';
     window.print=oldPrint;
     records076.splice(0,records076.length,...oldRecords);state.events.splice(0,state.events.length,...oldEvents);
     if(oldLocal===null)localStorage.removeItem('auditoria_bn_0732_speed_history_'+id);else localStorage.setItem('auditoria_bn_0732_speed_history_'+id,oldLocal);
-    return {id,cover,visible,generated:text,printed,before};
+    return {id,cover,visible,generated:text,printed,before,graphLegend,graphStatus};
   });
   check('Informe A4 usa el servicio de la ficha y no el campo modificado',reportTest.printed&&reportTest.cover.includes('3101')&&!reportTest.cover.includes('OTRO-SERVICIO'));
   check('Grafico impreso utiliza tren de auditoria y no selector independiente', source.includes("const train=String(audit?.tren||document.getElementById('tren').value.trim()).trim(),stations=ordered076();"));
   check('Informe A4 identifica auditoria y fecha en portada',reportTest.cover.includes(reportTest.id)&&reportTest.cover.includes('2026-12-01'));
+  check('Gráfico A4 no usa el servicio residual del formulario',reportTest.graphStatus.includes('Servicio 3101')&&reportTest.graphStatus.includes(reportTest.id)&&!reportTest.graphStatus.includes('OTRO-SERVICIO'));
+  check('Gráfico A4 presenta movimientos de la auditoría',reportTest.graphLegend.includes('1 movimientos de esta auditoría'));
   check('Informe registra cartel, velocidad y modo excepcional',reportTest.visible.includes('Observado personalmente')&&reportTest.visible.includes('53.0 km/h')&&reportTest.visible.includes('posibles superaciones'));
   check('Informe evita registros de otra auditoria',!reportTest.generated.includes('OTRA AUDITORÍA')&&!reportTest.generated.includes('22/000'));
 
