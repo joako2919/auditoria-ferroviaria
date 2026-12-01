@@ -20,7 +20,11 @@ async function main(){
  check('Cartel faltante declarado separado de no observado',source.includes("else if(result==='faltante')cartCounts.faltante++")&&source.includes("else if(result==='no_observado')cartCounts.no_observado++"));
  check('Boletin de otro dia nunca se sustituye por ultimo importado',source.includes(".at(-1)||null;"));
  check('Boletín de cuadrillas antes de precauciones no corta la importación',source.includes("if(direction&&isSectionEnd(line))break;"));
- check('Toque de bocina no se convierte en clausura por la fila siguiente',source.includes('!isHorn(before)&&!isHorn(tail)'));
+ check('Toque de bocina clasificado como nota informativa',source.includes("hornThis?'aviso_bocina'")&&source.includes("tipo==='aviso_bocina'"));
+ check('Boletín guarda velocidades separadas de indicaciones',source.includes('registros:active,informativos,transcripcionComplementaria:textComplementario'));
+ check('Otras indicaciones no bloquean por numeración',!source.includes("if(!diag.lecturaIntegra)throw Error('La lectura es incompleta."));
+ check('Ningún aviso informativo afecta restricciones GPS',source.includes(".filter(r=>r.tipo==='precaucion_velocidad'&&Number(r.velocidad)>0)"));
+ check('Informe A4 con anexo informativo separado',source.includes("Anexo documental: PAN, bocina y otras indicaciones (sin efecto GPS)"));
  const integralH21=source.slice(source.indexOf("bars(groups,'Horarios H21 · clasificación"),source.indexOf("bars(groups,'Carteles · resultado"));
  check('Dashboard integral sin amarillo fuera de rango H21',!integralH21.includes('Amarillo')&&integralH21.includes('Sin H21 cotejable · pendiente'));
  check('Cobertura H21 sin cotejo es gris y mantiene su detalle',integralH21.includes("#64748b")&&integralH21.includes('data.sinH21'));
@@ -65,7 +69,7 @@ async function main(){
     return x.diagnostico;
   });
   check('Boletín 01/12: 12 filas, 7 ascendentes y 5 descendentes',PDF1201.filas===12&&PDF1201.porVia.ascendente===7&&PDF1201.porVia.descendente===5);
-  check('Boletín 01/12: 6 velocidades, 4 clausuras PAN, 2 avisos observados',PDF1201.velocidades===6&&PDF1201.clausuras===4&&PDF1201.observados===2);
+  check('Boletín 01/12: 6 velocidades, 4 clausuras PAN y 2 bocinas sin anomalías',PDF1201.velocidades===6&&PDF1201.clausuras===4&&PDF1201.avisosBocina===2&&PDF1201.observados===0);
   check('Boletín 01/12: fecha y lectura íntegra',PDF1201.fechaDocumental==='01/12/2026'&&PDF1201.lecturaIntegra);
   const state=await page.evaluate(()=>{
    const q=id=>document.getElementById(id),inside=(a,b)=>!!q(b)?.contains(q(a));
