@@ -2551,7 +2551,7 @@ function dibujarVel0835(rows){
  if(report)report.textContent='Lecturas: '+summary.total+' · Dentro de referencia: '+summary.dentro+
   ' · Revisar: '+summary.revisar+' · Posibles superaciones: '+summary.superacion_posible+
   ' · Sin cotejo confiable: '+summary.sin_cotejo+' · Cortes GPS >20 s: '+summary.cortes+
-  ' · Modo 50 general: '+summary.modo50+' · Tramo 50 notificado: '+summary.tramo50+'. Marrón punteado: precaución provisoria de velocidad; naranja punteado: 50 km/h bajo disposición manual general o dentro de PK notificados. No acredita infracciones ni cumplimiento.';
+  ' · Modo 50 general: '+summary.modo50+' · Tramo 50 notificado: '+summary.tramo50+'. Negro punteado: referencia permanente H21 estimada por PK (NO equivale a cotejo GPS si PK >100 m). Marrón punteado: precaución provisoria de velocidad; naranja punteado: 50 km/h bajo disposición manual general o dentro de PK notificados. No acredita infracciones ni cumplimiento.';
  if(!points.length){
   // La orden manual puede estar activa antes de recibir el primer dato GPS.
   // Mostrar una referencia sin inventar muestras, tiempos ni PK.
@@ -2642,7 +2642,9 @@ function speedGraph0732(a,p,pos,fixed,speed){
     Number.isFinite(pos.accuracy)&&pos.accuracy<=100;
  const dir=direction();
  const tramo50=!modo50&&gpsOK&&pkOK?tramoNotificado50_0836(a,pos,dir,p.time):null;
- const base=pkOK&&dir?limit(pos.pk):null;
+ // Referencia H21 visible aun con PK aproximado: NO habilita cotejo ni alertas.
+ const pkDoc=!!pos&&pos.kind!=='PK MANUAL'&&Number.isFinite(pos.pk)&&Number.isFinite(pos.accuracy)&&pos.accuracy<=500;
+ const base=pkDoc&&dir?limit(pos.pk):null;
  const permanent=base&&Number(base.max_pasajeros_kmh)>0?Number(base.max_pasajeros_kmh):null;
  let temporary=null;
  if(gpsOK&&pkOK&&dir&&cotejoValido0830()){
@@ -2662,7 +2664,7 @@ function speedGraph0732(a,p,pos,fixed,speed){
  if(gpsOK&&pkOK&&Number.isFinite(temporary))refs.push(temporary);
  const effective=gpsOK&&refs.length?Math.min(...refs):null;
  const estado=claseVel0835(speed,effective,gpsOK);
- const record={t:p.time,v:Math.round(speed*10)/10,l:!modo50&&gpsOK&&pkOK?permanent:null,
+ const record={t:p.time,v:Math.round(speed*10)/10,l:!modo50&&gpsOK&&pkDoc?permanent:null,
   lc:modo50||tramo50?50:null,lp:temporary,le:effective,modo50,tramo50:!!tramo50,
   estado,pk:pkt(pos?.pk),pkMeters:pkOK?Math.round(pos.pk):null,
   gpsAccuracy:Math.round(p.accuracy),pkAccuracy:pkOK?Math.round(pos.accuracy):null,
