@@ -1207,7 +1207,8 @@ window.addEventListener('load',()=>{updateGpsSuggestions0714();setTimeout(()=>{i
  const time=t=>{const n=((Math.round(t)%86400)+86400)%86400;return String(Math.floor(n/3600)).padStart(2,'0')+':'+String(Math.floor(n%3600/60)).padStart(2,'0')};
  const shade=d=>d==null?'#64748b':d<0?'#159ad1':d<=180?'#21864a':d<=300?'#e87922':'#d32626';
  function draw(){
-  const train=document.getElementById('tren').value.trim(),stations=ordered076();
+  const audit=window.AuditoriaGPS0728?.getActive?.()||null;
+  const train=String(audit?.tren||document.getElementById('tren').value.trim()).trim(),stations=ordered076();
   const sched=Array.isArray(schedules076[train])?schedules076[train]:[];
   const theoretical=[];
   for(const st of stations){const r=sched.find(a=>canonStation0714(a.estacion)===canonStation0714(st));if(!r)continue;
@@ -1268,6 +1269,10 @@ window.addEventListener('load',()=>{updateGpsSuggestions0714();setTimeout(()=>{i
   for(const r of observed)parts.push(`<circle cx="${x(r.t).toFixed(1)}" cy="${y(r.station).toFixed(1)}" r="${r.diff>300?6:4}" fill="${shade(r.diff)}" stroke="${r.diff>300?'#7e22ce':'#fff'}" stroke-width="${r.diff>300?3:1}"><title>${E(r.station)} · ${E(r.move)} · ${E(r.actual)} · ${r.diff==null?'sin cotejo':(r.diff>=0?'+':'−')+Math.floor(Math.abs(r.diff)/60)+':'+String(Math.round(Math.abs(r.diff))%60).padStart(2,'0')}</title></circle>`);
   graph.innerHTML=parts.join('');
   legend.textContent='H21: gris punteado (horario cargado, verificar fuente) · Real: celeste adelantado, verde menor a +3:00, naranja de +3:00 a +5:00, rojo superior a +5:00 (aro violeta histórico).  Gris: sin cotejo. '+stations.length+' estaciones · '+observed.length+' movimientos de esta auditoría · Violeta: '+observed.filter(r=>r.diff>300).length+'. No se unen estaciones sin registros. Horas superiores muestreadas para evitar superposición.';
+  // Informe impreso: la leyenda y estado del gráfico deben usar el mismo auditId/tren de la portada.
+  const status=document.getElementById('auditStatus077');
+  if(status&&auditId){const num=sched.length;status.textContent='Servicio '+train+' · auditoría '+auditId+' · '+observed.length+' movimientos reales registrados · H21 documental: '+(num?num+' estaciones cargadas':'solo horas cotejadas en movimientos, si existen')+'. Sin completar estaciones no observadas.';}
+
  }
  window.draw076=function(){oldDraw();draw()};
  draw();
