@@ -3048,8 +3048,10 @@ setInterval(()=>{
    [['speedChart0732','dSpeedSvg0733'],['stats0730','dDiffSvg0733'],['graph076','dMarchSvg0733'],['trendSvg0720','dTrendSvg0733']].forEach(p=>mirror(p[0],p[1]));
    const trend=document.getElementById('trendSvg0720'),view=document.getElementById('dTrendSvg0733');
    if(trend&&view)view.hidden=!trend.querySelector('polyline,path');
-   const tr=document.getElementById('tren')?.value||'—',dest=document.getElementById('destino')?.value||'destino pendiente';
-   const title=document.getElementById('dServicio0733');if(title)title.textContent='Servicio '+tr+' · Destino '+dest+' · datos guardados en este dispositivo';
+   // 0.8.3: el dashboard siempre toma servicio/destino de la auditoría, no del formulario editable.
+   const currentAudit=window.AuditoriaGPS0728?.getActive?.();
+   const tr=currentAudit?.tren||'—',dest=currentAudit?.destino||'destino no registrado';
+   const title=document.getElementById('dServicio0733');if(title)title.textContent=currentAudit?.id?'Auditoría '+tr+' · '+(currentAudit.fecha||'sin fecha')+' · Destino '+dest+' · ID '+currentAudit.id:'Sin auditoría activa · no se presentan datos de otro servicio';
    const rows=document.getElementById('dwellRows0730'),table=document.getElementById('dTabla0733');
    if(rows&&table){const html='<table><thead><tr><th>Estación</th><th>Llegada</th><th>Partida</th><th>Permanencia</th><th>Dif. H21</th></tr></thead><tbody>'+rows.innerHTML+'</tbody></table>';if(table.innerHTML!==html)table.innerHTML=html}
    renderFocus0755();
@@ -6595,6 +6597,10 @@ function organize(){
   else board.appendChild(fold);
  }
  if(old.parentElement!==fold)fold.appendChild(old);
+ // Resúmenes anteriores de solo consulta: conservar sus nodos/IDs y sus listeners, pero no mezclarlos visualmente con el tablero integral por auditId.
+ for(const node of [document.getElementById('dServicio0733'),board.querySelector(':scope > .dtiles'),document.getElementById('dVelText0733'),document.getElementById('dBolText0733')]){
+  if(node&&node.parentElement===board)fold.appendChild(node);
+ }
  const coverage=document.getElementById('cobertura0830');
  if(coverage&&coverage.parentElement===board)fold.insertBefore(coverage,old);
 }
