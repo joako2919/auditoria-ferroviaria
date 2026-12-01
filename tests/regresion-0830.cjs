@@ -423,6 +423,46 @@ async function main(){
   check('Carteles GPS obsoleto o impreciso: no generar registros automáticos',
     cartelesDinamicos.jump.oldHidden&&cartelesDinamicos.jump.badHidden&&cartelesDinamicos.jump.afterLost===0);
 
+
+  // Clasificación de velocidad y continuidad visual sin falsas inferencias.
+  const speed0835=await page.evaluate(()=>{
+    const api=window.AuditoriaVelocidades0835;
+    const base=1700000000000;
+    const items=[
+      {t:base,v:42,le:50,estado:'dentro',modo50:true,pkMeters:11000,l:null,lc:50,lp:null},
+      {t:base+5000,v:52,le:50,estado:'revisar',modo50:true,pkMeters:11050,l:null,lc:50,lp:null},
+      {t:base+10000,v:58,le:50,estado:'superacion_posible',modo50:true,pkMeters:11100,l:null,lc:50,lp:null},
+      {t:base+40000,v:65,le:null,estado:'sin_cotejo',modo50:false,pkMeters:null,l:null,lc:null,lp:null}
+    ];
+    const cls=[
+      api.classify(42,50,true),api.classify(52,50,true),
+      api.classify(58,50,true),api.classify(58,50,false),
+      api.classify(58,null,true)
+    ];
+    const snapshot=api.snapshot(items);
+    api.draw(items);
+    const svg=document.querySelector('#speedChart0732');
+    const lines=[...svg.querySelectorAll('line')].filter(el=>el.getAttribute('stroke-width')==='3.1');
+    const colors=lines.map(l=>l.getAttribute('stroke'));
+    const report=document.querySelector('#velResumen0835')?.textContent||'';
+    const svgText=svg.textContent||'';
+    return {cls,snapshot,colors,report,svgText,dots:svg.querySelectorAll('circle').length,
+      width:svg.getAttribute('viewBox'),hasGap:lines.length===2};
+  });
+  check('Velocidad: clasifica dentro, revisar, posible superación y sin cotejo',
+    speed0835.cls.join('|')==='dentro|revisar|superacion_posible|sin_cotejo|sin_cotejo');
+  check('Velocidad: los indicadores contabilizan todas las categorías sin inferir cumplimiento',
+    speed0835.snapshot.total===4&&speed0835.snapshot.dentro===1&&
+    speed0835.snapshot.revisar===1&&speed0835.snapshot.superacion_posible===1&&
+    speed0835.snapshot.sin_cotejo===1&&speed0835.snapshot.modo50===3);
+  check('Velocidad: grafica verde y naranja según evidencia del segmento',
+    speed0835.colors.join('|')==='#e68a12|#c72c35');
+  check('Velocidad: corte GPS y cambio de modo no inventan unión de puntos',
+    speed0835.snapshot.cortes===1&&speed0835.hasGap&&speed0835.dots===4);
+  check('Velocidad: gráfico conserva leyenda de H21, boletín, 50 y límite efectivo',
+    speed0835.svgText.includes('H21')&&speed0835.svgText.includes('Boletín')&&
+    speed0835.svgText.includes('50 km/h')&&speed0835.svgText.includes('Límite efectivo'));
+
   check('Sin excepciones JavaScript en navegador',errors.length===0);
   if(errors.length)console.error('PAGE ERRORS',errors.slice(0,5));
   await page.close();
