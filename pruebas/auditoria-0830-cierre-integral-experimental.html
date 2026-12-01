@@ -6060,12 +6060,7 @@ function build(){
    const sub=document.createElement('small');
    sub.textContent=(Number.isFinite(r.m)?'PK de la planilla':'Progresiva incompleta — verificar PDF original')+' · '+(r.status||'Validación pendiente');
    button.append(t,sub);
-   button.onclick=()=>{
-    input.value=r.km+' · '+r.name;
-    input.dispatchEvent(new Event('input',{bubbles:true}));
-    fold.open=false;
-    // Solo se completa el campo; el inspector debe decidir si registra la novedad.
-   };
+   button.onclick=()=>window.AuditoriaUbicacion0842?.choose?.(r,'planilla');
    results.appendChild(button);
   });
   if(found.length>shown.length){
@@ -6086,7 +6081,7 @@ function build(){
   if(m!==null)showPk(m);
  });
  fold.addEventListener('toggle',()=>{if(fold.open&&filter.value.trim())render()});
- window.AuditoriaReferenciasPK0820={showPk,render,all:rows};
+ window.AuditoriaReferenciasPK0820={showPk,render,all:rows,close:()=>{fold.open=false;filter.value=''}};
  render();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',build,{once:true});else build();
@@ -7186,10 +7181,7 @@ function mount(){
    detail.textContent='Diferencia de progresiva estimada: '+Math.round(item.delta)+' m · '+(item.r.status||'validación documental pendiente');
    b.append(title,detail);
    b.addEventListener('click',()=>{
-    field.value=item.r.km+' · '+item.r.name;
-    field.dispatchEvent(new Event('input',{bubbles:true}));
-    selectedAt=Date.now();
-    status.textContent='Seleccionaste '+item.r.km+' · '+item.r.name+'. La progresiva procede de la base existente; verificá el sitio observado. Todavía NO se registró la novedad.';
+    if(window.AuditoriaUbicacion0842?.choose?.(item.r,'gps'))selectedAt=Date.now();
    });
    near.appendChild(b);
   }
@@ -7206,6 +7198,7 @@ function mount(){
   return true;
  }
  function freshStored(){
+  if(window.AuditoriaUbicacion0842?.current?.()||$('novedadPK0820')?.open)return false;
   const audit=window.AuditoriaGPS0728?.getActive?.();
   if(!audit||audit.state!=='en_curso')return false;
   let p=null;try{p=typeof lastGps076!=='undefined'?lastGps076:null}catch(_){}
@@ -7213,7 +7206,13 @@ function mount(){
   return offer({latitude:Number(p.lat),longitude:Number(p.lon),accuracy:Number(p.accuracy)},p.time);
  }
  gps.addEventListener('click',()=>{
-  const audit=window.AuditoriaGPS0728?.getActive?.();
+  if(window.AuditoriaUbicacion0842?.current?.()){
+   status.textContent='Ya hay una única referencia seleccionada. Tocá «Cambiar ubicación» si querés elegir otra.';
+   return;
+  }
+  window.AuditoriaReferenciasPK0820?.close?.();
+  const oldFold=$('novedadPK0820');if(oldFold)oldFold.open=false;
+  near.hidden=false;
   // Se permite consulta de ubicación sin auditoría activa; NO escribe registros de servicio.
   if(freshStored())return;
   if(!navigator.geolocation){status.textContent='Geolocalización no disponible. Usá el buscador vertical de referencias.';return}
@@ -7257,6 +7256,77 @@ function mount(){
   if(document.body.dataset.view!=='informe'||Date.now()-selectedAt<15000)return;
   freshStored();
  },4500);
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
+})();
+</script>
+
+<style id="ubicacionUnica0842Css">
+#ubicacionElegida0842{padding:10px 12px;margin:9px 0;border:1px solid #bfd5de;border-left:4px solid #08768b;border-radius:10px;background:#f4fafb;font-size:14px;line-height:1.5}
+#ubicacionElegida0842[hidden]{display:none!important}
+#ubicacionElegida0842 strong{font-size:13px}
+#ubicacionElegida0842 p{margin:5px 0 9px;overflow-wrap:anywhere}
+#ubicacionElegida0842 button{font-size:13px;padding:8px 12px}
+#pkReferenciasCercanas0840[hidden]{display:none!important}
+@media print{#ubicacionElegida0842{display:none!important}}
+</style>
+<script id="ubicacionUnica0842">
+/* Un solo valor novLugar: GPS y planilla son fuentes alternativas de selección.
+   No se guarda ni modifica ningún evento, no se cambian las bases. */
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+function mount(){
+ const field=$('novLugar');if(!field||$('ubicacionElegida0842'))return;
+ let selected=null,internally=false;
+ const pane=document.createElement('div');pane.id='ubicacionElegida0842';pane.hidden=true;
+ const title=document.createElement('strong');title.textContent='Única referencia seleccionada';
+ const info=document.createElement('p');info.id='ubicacionElegidaTexto0842';
+ const change=document.createElement('button');change.type='button';change.className='light';change.textContent='Cambiar ubicación';
+ pane.append(title,info,change);field.after(pane);
+ function refresh(){
+  pane.hidden=!selected;
+  if(selected)info.textContent=selected.display+' · Elegida desde '+(selected.source==='gps'?'GPS + planilla PK':'planilla PK')+'. Confirmá visualmente antes de registrar.';
+ }
+ function clear(){
+  selected=null;internally=true;field.value='';field.dispatchEvent(new Event('input',{bubbles:true}));internally=false;
+  refresh();
+  const near=$('pkReferenciasCercanas0840');if(near){near.replaceChildren();near.hidden=false}
+  const status=$('pkEstado0839');if(status)status.textContent='Podés elegir una nueva referencia mediante GPS o búsqueda en la planilla.';
+  const input=$('novedadFiltro0820');if(input)input.value='';
+  const kmFilter=$('pkFiltro0839');if(kmFilter)kmFilter.value='';
+ }
+ function choose(r,source){
+  if(!r?.km||!r?.name)return false;
+  selected={display:r.km+' · '+r.name,source:source==='gps'?'gps':'planilla'};
+  internally=true;field.value=selected.display;field.dispatchEvent(new Event('input',{bubbles:true}));internally=false;
+  const manual=$('novedadPK0820');if(manual)manual.open=false;
+  const manualFilter=$('novedadFiltro0820');if(manualFilter)manualFilter.value='';
+  const km=$('pkVertical0839');if(km)km.open=false;
+  const kmFilter=$('pkFiltro0839');if(kmFilter)kmFilter.value='';
+  const near=$('pkReferenciasCercanas0840');if(near){near.hidden=true;near.replaceChildren()}
+  const status=$('pkEstado0839');if(status)status.textContent='Referencia elegida: '+selected.display+'. Solo una ubicación por novedad.';
+  refresh();return true;
+ }
+ field.addEventListener('input',()=>{
+  if(!internally&&selected&&field.value.trim()!==selected.display){selected=null;refresh();}
+ });
+ // Entrar en la búsqueda manual oculta los candidatos GPS, sin tocar el valor registrado.
+ const filter=$('novedadFiltro0820');if(filter)filter.addEventListener('input',()=>{
+  const near=$('pkReferenciasCercanas0840');if(near)near.hidden=true;
+ });
+ const manual=$('novedadPK0820');if(manual)manual.addEventListener('toggle',()=>{
+  if(manual.open){const near=$('pkReferenciasCercanas0840');if(near)near.hidden=true}
+ });
+ change.addEventListener('click',clear);
+ window.AuditoriaUbicacion0842={choose,clear,current:()=>selected};
+ // Si ya existe una referencia literal de la base en el campo, reconocerla sin duplicarla.
+ try{
+  const prior=(typeof REFS!=='undefined'&&Array.isArray(REFS)?REFS:[])
+   .find(r=>r.km+' · '+r.name===field.value.trim());
+  if(prior)choose(prior,'planilla');
+ }catch(_){}
+ refresh();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
 })();
