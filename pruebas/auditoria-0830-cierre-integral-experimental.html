@@ -6614,6 +6614,24 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 #informeAnexo0837 p{font-size:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
 #informeAnexo0837 table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:10px}
 #informeAnexo0837 th,#informeAnexo0837 td{padding:5px;border-bottom:1px solid #ccd5df;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+#informeAnexo0837 .boletinRaw0837{border:1px solid #c9d8df;border-radius:9px;padding:9px 11px;margin:12px 0;background:#f8fbfc}
+#informeAnexo0837 .boletinRaw0837 summary{font-weight:700;font-size:13px;color:#164e63;cursor:pointer;line-height:1.5}
+#informeAnexo0837 .boletinRawBody0837{white-space:pre-wrap;overflow-wrap:anywhere;max-height:400px;overflow:auto;font-size:12px;line-height:1.55;margin:10px 0 0}
+#informeAnexo0837 .boletinPrintChoice0837{display:flex;align-items:center;gap:9px;line-height:1.4;font-size:12px;margin:10px 0}
+#informeAnexo0837 .boletinPrintChoice0837 input{width:18px;height:18px;flex:0 0 auto}
+@media screen and (max-width:720px){
+ #informeAnexo0837 table.boletinTable0837,#informeAnexo0837 table.boletinTable0837 tbody{display:block;width:100%;font-size:13px;box-sizing:border-box}
+ #informeAnexo0837 table.boletinTable0837 thead{display:none}
+ #informeAnexo0837 table.boletinTable0837 tr{display:block;border:1px solid #d5e1e7;border-radius:9px;margin:8px 0;overflow:hidden;background:#fff}
+ #informeAnexo0837 table.boletinTable0837 td{display:grid;grid-template-columns:minmax(84px,34%) minmax(0,1fr);gap:8px;box-sizing:border-box;width:100%;font-size:13px;line-height:1.4;overflow-wrap:anywhere;padding:9px}
+ #informeAnexo0837 table.boletinTable0837 td::before{content:attr(data-label);font-weight:700;color:#23546a}
+}
+@media print{
+ #informeAnexo0837 .boletinPrintChoice0837{display:none!important}
+ #informeAnexo0837 .boletinRaw0837:not(.includePrint0837) .boletinRawBody0837{display:none!important}
+ #informeAnexo0837 .boletinRaw0837.includePrint0837 .boletinRawBody0837{display:block!important;max-height:none!important;overflow:visible!important;font-size:8pt}
+ #informeAnexo0837 .boletinRaw0837{border:none;padding:0;margin:6px 0}
+}
 @media print{#anexoBoletines0837{display:none!important}#informeAnexo0837{padding:0!important}#informeAnexo0837 tr{break-inside:avoid}#informeAnexo0837 h4{break-after:avoid}#informeAnexo0837 p{font-size:9pt}#informeAnexo0837 table{font-size:8pt}}
 </style>
 <script id="informeAnexoBoletines0837Js">
@@ -6651,7 +6669,7 @@ function field(parent,id,title){
  value.id=id;value.maxLength=4500;value.placeholder='Transcribir fielmente del documento y cotejar manualmente';
  lab.appendChild(value);parent.appendChild(lab);return value;
 }
-let editorId='',lastDigest='';
+let editorId='',lastDigest='',printTranscript0837=false;
 function mountEditor(){
  if($('anexoBoletines0837'))return;
  const host=$('bases0722');if(!host)return;
@@ -6702,10 +6720,11 @@ function table(parent,title,heads,rows){
  parent.appendChild(create('h4',title));
  if(!rows.length){parent.appendChild(create('p','Sin registros documentados en esta auditoría.'));return;}
  const t=create('table'),thead=create('thead'),hr=create('tr');
+ if(/^(?:Precauciones de velocidad extraídas del boletín|Anexo documental: PAN, bocina)/.test(title))t.className='boletinTable0837';
  for(const x of heads){const th=create('th',x);hr.appendChild(th);}
  thead.appendChild(hr);t.appendChild(thead);
  const body=create('tbody');
- for(const row of rows){const tr=create('tr');for(const x of row){const td=create('td',x??'—');tr.appendChild(td);}body.appendChild(tr);}
+ for(const row of rows){const tr=create('tr');for(let i=0;i<row.length;i++){const td=create('td',row[i]??'—');td.setAttribute('data-label',heads[i]||'Dato');tr.appendChild(td);}body.appendChild(tr);}
  t.appendChild(body);parent.appendChild(t);
 }
 function renderReport(force=false){
@@ -6774,8 +6793,24 @@ function renderReport(force=false){
   info.map(x=>[x.tipo==='clausura_pan'?'PAN clausurado':x.tipo==='aviso_bocina'?'Aviso de bocina':'Otra indicación',
     x.via||'No indicada',(x.inicio||'—')+' → '+(x.fin||'—'),x.motivo||'Texto no reconocido']));
  const transcripcion=String(bulletin?.transcripcionComplementaria||'').trim();
- if(transcripcion){root.appendChild(create('h4','Transcripción complementaria del boletín · solo documental'));
-  root.appendChild(create('p',transcripcion));}
+ if(transcripcion){
+  const details=create('details');details.id='boletinRaw0837';details.className='boletinRaw0837';
+  details.classList.toggle('includePrint0837',printTranscript0837);
+  details.open=printTranscript0837;
+  details.appendChild(create('summary','Transcripción complementaria íntegra (abrir solo para consulta)'));
+  const raw=create('pre',transcripcion);raw.className='boletinRawBody0837';details.appendChild(raw);
+  root.appendChild(details);
+  const label=create('label');label.className='boletinPrintChoice0837';
+  const check=create('input');check.type='checkbox';check.checked=printTranscript0837;
+  check.addEventListener('change',()=>{
+    printTranscript0837=check.checked;
+    details.classList.toggle('includePrint0837',printTranscript0837);
+    if(printTranscript0837)details.open=true;
+  });
+  label.appendChild(check);label.appendChild(create('span','Incluir la transcripción completa en el PDF (puede agregar muchas páginas)'));
+  root.appendChild(label);
+  root.appendChild(create('p','La vista principal y el PDF resumido conservan las precauciones, avisos y observaciones estructurados. El texto íntegro sigue guardado localmente como anexo documental no interpretado; conservar también el PDF oficial.'));
+ }
  const generales=Array.isArray(bulletin?.referenciasGeneralesVelocidad)?bulletin.referenciasGeneralesVelocidad:[];
  if(generales.length)table(root,'Referencias generales de velocidad sin tramo PK (solo transcripción)',['Indicaciones del boletín'],
   generales.map(x=>[x]));
