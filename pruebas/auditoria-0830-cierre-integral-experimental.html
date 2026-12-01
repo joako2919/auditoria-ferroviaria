@@ -862,7 +862,7 @@ function vigente080(){
 function statusVigente080(){
  const b=vigente080(),target=document.getElementById('bulletinCurrent080');
  if(!target)return;
- if(!b){target.textContent='Sin boletín previo guardado.';return;}
+ if(!b){target.textContent='No se encontró un boletín previamente guardado en ESTE navegador y origen de la aplicación. No significa que falte en otros navegadores, dispositivos o respaldos JSON.';return;}
  const regs=Array.isArray(b.registros)?b.registros:[];
  const speeds=regs.filter(x=>x.tipo==='precaucion_velocidad').length;
  const pans=regs.filter(x=>x.tipo==='clausura_pan').length;
@@ -961,6 +961,7 @@ function parseBulletin079(rows,source){
 }
 async function importPrecautions079(ev){
  const file=ev.target.files&&ev.target.files[0],status=document.getElementById('pdfStatus079'),preview=document.getElementById('pdfPreview079');
+ const diagPDF={paginas:0,textItems:0,lineas:0,conPK:0,conVia:0,candidatos:0,ejemplos:[]};
  if(!file)return;preview.replaceChildren();
  try{
   if(file.size>12000000)throw Error('El archivo supera 12 MB.');
@@ -971,9 +972,12 @@ async function importPrecautions079(ev){
   pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
   const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
   const pages=[];
+  diagPDF.paginas=pdf.numPages;
   for(let p=1;p<=pdf.numPages;p++){
    const content=await(await pdf.getPage(p)).getTextContent();
-   pages.push(content.items.filter(x=>String(x.str||'').trim()).map(x=>({x:x.transform[4],y:x.transform[5],text:x.str})));
+   const items=content.items.filter(x=>String(x.str||'').trim()).map(x=>({x:x.transform[4],y:x.transform[5],text:x.str}));
+   diagPDF.textItems+=items.length;
+   pages.push(items);
   }
   function pdfRows(tolerance){
    const lines=[];
@@ -993,8 +997,13 @@ async function importPrecautions079(ev){
   const attempts=[2,3.5,5.5].map(t=>{const lines=pdfRows(t),entries=parseBulletin079(lines,file.name);return {t,entries,lines};});
   function score(a){const d=a.entries.diagnostico;return (d.lecturaIntegra?10000:0)+d.filas*100-d.faltantes.length*300-d.observados*10;}
   attempts.sort((a,b)=>score(b)-score(a));
-  const entries=attempts[0].entries,diag=entries.diagnostico;
-  if(!entries.length)throw Error('No se reconocieron las filas de las precauciones. No se guardó nada.');
+  const best=attempts[0],entries=best.entries,diag=entries.diagnostico;
+  diagPDF.lineas=best.lines.length;
+  diagPDF.conPK=best.lines.filter(x=>/\b\d{1,3}\s*[\/+.,]\s*\d{3}\b/.test(x)).length;
+  diagPDF.conVia=best.lines.filter(x=>/V[IÍ]A\s+(?:ASCENDENTE|DESCENDENTE)/i.test(x)).length;
+  diagPDF.candidatos=diag.filas;
+  diagPDF.ejemplos=best.lines.filter(x=>/V[IÍ]A\s+(?:ASCENDENTE|DESCENDENTE)|\b\d{1,3}\s*[\/+.,]\s*\d{3}\b/i.test(x)).slice(0,12).map(x=>x.slice(0,250));
+  if(!entries.length)throw Error('No se reconocieron filas de precauciones en el formato esperado. No se guardó nada.');
   const active=entries.filter(x=>!x.alertas.length&&(x.tipo==='precaucion_velocidad'||x.tipo==='clausura_pan'));
   const observed=entries.filter(x=>x.alertas.length||x.tipo==='pendiente_clasificacion').map(x=>({...x,estadoAnomalia:'pendiente_denuncia',revisionDocumental:'observado',controlAutomatico:false}));
   const currentSameFile=readBulletins079().filter(b=>b.archivo===file.name).at(-1);
@@ -1070,7 +1079,27 @@ async function importPrecautions079(ev){
    }
   };
   preview.appendChild(btn);
- }catch(e){status.textContent='PDF no importado: '+e.message;}
+ }catch(e){
+  // Diagnóstico local y de solo lectura: nunca publica el PDF ni sobrescribe bases.
+  status.textContent='PDF no importado: '+e.message+' (páginas '+diagPDF.paginas+
+    ', texto extraíble '+diagPDF.textItems+' fragmentos, renglones '+diagPDF.lineas+
+    ', con PK '+diagPDF.conPK+', cabeceras de vía '+diagPDF.conVia+'). NO se guardó nada.';
+  const box=document.createElement('details'),summary=document.createElement('summary');
+  summary.textContent='Ver diagnóstico de lectura PDF (sin guardar datos)';
+  box.appendChild(summary);
+  const hint=document.createElement('p');hint.className='small';
+  hint.textContent=!diagPDF.textItems?'El lector no obtuvo texto extraíble. Comprobar si el PDF es una imagen escaneada o está protegido; para corregirlo hace falta revisar el PDF original.':
+    diagPDF.conVia===0?'No se localizaron cabeceras «Vía ascendente/descendente» con el formato esperado. Puede haber cambiado la maquetación del boletín.':
+    diagPDF.conPK===0?'Se obtuvo texto, pero no se localizaron PK con notación habitual. Puede haber cambiado la separación de las progresivas.':
+    'El texto contiene progresivas y cabeceras, pero no filas completas reconocibles: revisar saltos, columnas o estructura del PDF.';
+  box.appendChild(hint);
+  if(diagPDF.ejemplos.length){
+   const pre=document.createElement('pre');pre.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto;font-size:12px';
+   pre.textContent='Muestras locales de renglones (sin datos guardados):\n'+diagPDF.ejemplos.join('\n');
+   box.appendChild(pre);
+  }
+  preview.appendChild(box);
+ }
  finally{ev.target.value='';}
 }
 
