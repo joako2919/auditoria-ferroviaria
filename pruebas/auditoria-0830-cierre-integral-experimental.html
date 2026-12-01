@@ -6675,4 +6675,57 @@ else organize();
 setInterval(organize,3500);
 })();
 </script>
+
+<style id="informeLecturaMovil0839Css">
+/* 0.8.3 · Lectura del informe en móvil: solo presentación, sin tocar datos ni A4 impreso. */
+#informeAviso0839{display:none}
+@media screen and (max-width:700px){
+ #informeAviso0839{display:block;margin:10px 0;padding:10px 12px;background:#eef8fa;color:#144a5b;border-left:4px solid #177a89;border-radius:7px;font-size:13px;line-height:1.5}
+ #printReport0720 .reporteTablaDeslizable0839{display:block;max-width:100%;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;border:1px solid #dbe5eb;border-radius:8px;margin:8px 0 14px}
+ #printReport0720 .reporteTablaDeslizable0839 table{min-width:720px!important;width:720px!important;table-layout:auto!important;font-size:13px!important}
+ #printReport0720 .reporteTablaDeslizable0839 th,
+ #printReport0720 .reporteTablaDeslizable0839 td{font-size:13px!important;min-width:68px;max-width:230px;padding:9px 8px!important;line-height:1.5;overflow-wrap:anywhere;word-break:normal}
+ #printReport0720 #informeDetalle0833 .detalle0833,
+ #printReport0720 #informeAnexo0837 p{font-size:13px;line-height:1.6}
+}
+@media print{
+ #informeAviso0839{display:none!important}
+ #printReport0720 .reporteTablaDeslizable0839{display:block!important;overflow:visible!important;max-width:none!important;border:0!important;border-radius:0!important;margin:0!important}
+ #printReport0720 .reporteTablaDeslizable0839 table{min-width:0!important;width:100%!important;table-layout:fixed!important}
+}
+</style>
+<script id="informeLecturaMovil0839Js">
+/* Adapta tablas existentes sin modificarlas; envuelve también las que se regeneran. */
+(function(){
+'use strict';
+function adaptar(){
+ const report=document.getElementById('printReport0720');if(!report)return;
+ if(!document.getElementById('informeAviso0839')){
+  const note=document.createElement('p');note.id='informeAviso0839';
+  note.textContent='Lectura en celular: deslizá cada tabla a los costados para ver todas las columnas. La impresión A4 conserva su distribución original.';
+  const header=report.querySelector('h2');
+  if(header)header.after(note);else report.prepend(note);
+ }
+ for(const id of ['informeDetalle0833','informeAnexo0837']){
+  const section=document.getElementById(id);if(!section||!report.contains(section))continue;
+  for(const table of section.querySelectorAll('table')){
+   if(table.parentElement?.classList.contains('reporteTablaDeslizable0839'))continue;
+   const wrap=document.createElement('div');wrap.className='reporteTablaDeslizable0839';
+   wrap.setAttribute('role','region');wrap.setAttribute('aria-label','Tabla desplazable del informe');
+   wrap.setAttribute('tabindex','0');
+   table.parentNode.insertBefore(wrap,table);wrap.appendChild(table);
+  }
+ }
+}
+function iniciar(){
+ const report=document.getElementById('printReport0720');if(!report)return;
+ adaptar();
+ const observer=new MutationObserver(()=>adaptar());
+ observer.observe(report,{childList:true,subtree:true});
+ window.AuditoriaInformeLectura0839={adaptar};
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',iniciar,{once:true});else iniciar();
+})();
+</script>
+
 </body></html>
