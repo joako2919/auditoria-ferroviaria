@@ -545,6 +545,63 @@ async function main(){
   check('Informe A4: fuerza refresco de anexo documental antes de imprimir',
     source.includes("window.AuditoriaAnexo0837?.renderReport?.(true)"));
 
+
+  // Regresión gráfico marcha 0.8.3: H21 con alias, números en estaciones y copia a ampliado.
+  const marcha0839=await page.evaluate(()=>{
+    const api=window.AuditoriaGPS0728,previousGet=api.getActive,previousRecords=records076.slice();
+    const key='SIM-H21-MARCHA-0839',previousSchedule=schedules076[key];
+    const a={id:'SIM-MARCHA0839',tren:key,fecha:'2026-12-01',state:'cerrada',direction:'desc',origen:'Villa Rosa',destino:'Grand Bourg'};
+    const stops=[
+      ['Villa Rosa','21:07:23','21:07:00',23],
+      ['Cecilia Grierson','21:15:07','21:12:00',187],
+      ['Del Viso','21:20:44','21:16:00',284],
+      ['Manuel Alberti','21:24:43','21:20:00',283],
+      ['Tortuguitas','21:28:00','21:23:00',300],
+      ['Tierras Altas','21:31:45','21:27:00',285]
+    ];
+    try{
+      api.getActive=()=>a;
+      schedules076[key]=[
+       {estacion:'VILLA ROSA',llegada:'21:07:00'},
+       {estacion:'CECILIA GRIERSON',paso:'21:12:00'},
+       {estacion:'DEL VISO',paso:'21:16:00'},
+       {estacion:'M. ALBERTI',paso:'21:20:00'},
+       {estacion:'CDAD. TORTUGUITAS',paso:'21:23:00'},
+       {estacion:'TIERRAS ALTAS',paso:'21:27:00'}
+      ];
+      records076.splice(0,records076.length,
+       ...stops.map(([station,actual,planned,diff],i)=>({
+        kind:'movimiento076',auditId:a.id,train:key,station,actual,planned,diff,
+        move:'partida',time:Date.now()+1000*i
+       })));
+      document.querySelector('#navMobile0732 a[data-tab="estadisticas"]')?.click();
+      const graph=document.getElementById('dMarchSvg0733');
+      const steps=[...graph.querySelectorAll('path[stroke-dasharray="8 6"]')];
+      const dots=graph.querySelectorAll('circle');
+      const labels=[...graph.querySelectorAll('.diffLabel0839')].map(e=>e.textContent);
+      const note=document.getElementById('dMarchNote0733')?.textContent||'';
+      document.getElementById('graphsOpen0756')?.click();
+      const wide=document.getElementById('marchWide0756');
+      const mirrored=wide.querySelectorAll('.diffLabel0839').length;
+      document.getElementById('close0756')?.click();
+      return {segments:steps.length,labels,dots:dots.length,note,mirrored,
+       hasH21:note.includes('6 marcas, 5 tramos'),
+       colored:graph.querySelectorAll('line[stroke="#e87922"]').length>0};
+    }finally{
+      api.getActive=previousGet;
+      records076.splice(0,records076.length,...previousRecords);
+      if(previousSchedule===undefined)delete schedules076[key];else schedules076[key]=previousSchedule;
+      document.querySelector('#navMobile0732 a[data-tab="estadisticas"]')?.click();
+    }
+  });
+  check('Marcha: H21 gris punteado con 5 tramos y alias de estaciones 0.8.3',
+    marcha0839.segments===5&&marcha0839.hasH21);
+  check('Marcha: muestra 6 diferencias m:ss coloreadas, no solo puntos',
+    marcha0839.labels.length===6&&marcha0839.labels.includes('+0:23')&&
+    marcha0839.labels.includes('+3:07')&&marcha0839.labels.includes('+4:44'));
+  check('Marcha ampliada: copia ambas curvas y números sin pérdida',
+    marcha0839.mirrored===6&&marcha0839.colored);
+
   check('Sin excepciones JavaScript en navegador',errors.length===0);
   if(errors.length)console.error('PAGE ERRORS',errors.slice(0,5));
   await page.close();

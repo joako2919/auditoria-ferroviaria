@@ -2958,16 +2958,17 @@ setInterval(()=>{
    const a=window.AuditoriaGPS0728?.getActive?.(),aid=a?.id||'',
     train=String(a?.tren||document.getElementById('tren')?.value||'').trim();
    const norm=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+   const canonical=x=>typeof canonStation0714==='function'?canonStation0714(x):norm(x);
    const esc=x=>String(x||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
    const natural=typeof ST076!=='undefined'?ST076:[];
    const order=a?.direction==='desc'?natural.slice().reverse():a?.direction==='asc'?natural:(typeof ordered076==='function'?ordered076():[]);
-   const origin=order.findIndex(x=>norm(x)===norm(a?.origen)),end=order.findIndex(x=>norm(x)===norm(a?.destino));
+   const origin=order.findIndex(x=>canonical(x)===canonical(a?.origen)),end=order.findIndex(x=>canonical(x)===canonical(a?.destino));
    const route=origin>=0&&end>=origin?order.slice(origin,end+1):order;
    const all=typeof records076!=='undefined'?records076:[];
-   const events=all.filter(x=>x.kind==='movimiento076'&&x.train===train&&(!aid||x.auditId===aid));
+   const events=all.filter(x=>x.kind==='movimiento076'&&!!aid&&x.auditId===aid&&String(x.train||train).trim()===train);
    const marked=new Map(), selectedMovements0774=new Map();
    for(const x of events){
-    const idx=route.findIndex(n=>norm(n)===norm(x.station)),t=typeof secs076==='function'?secs076(x.actual):null;
+    const idx=route.findIndex(n=>canonical(n)===canonical(x.station)),t=typeof secs076==='function'?secs076(x.actual):null;
     // Elegir para la hora, el color y el cotejo el MISMO movimiento.
     if(idx>=0&&t!==null&&(x.move==='partida'||!marked.has(idx))){
      marked.set(idx,t);
@@ -2982,22 +2983,36 @@ setInterval(()=>{
    if(last<0){svg.innerHTML='';note.textContent='Sin horarios registrados de estaciones; todavía no es posible dibujar una línea real.';return;}
    const schedules=typeof schedules076!=='undefined'?schedules076[train]:null;
    const planned=new Map();
+   // H21 usa abreviaturas ("M. ALBERTI", "CDAD. TORTUGUITAS", etc.).
+   // Resolver por el diccionario canónico de la propia aplicación.
    if(Array.isArray(schedules))for(const r of schedules){
-    const idx=route.findIndex(n=>norm(n)===norm(r.estacion)),
+    const idx=route.findIndex(n=>canonical(n)===canonical(r.estacion)),
      t=typeof secs076==='function'?secs076(r.partida||r.paso||r.llegada):null;
     if(idx>=0&&t!==null)planned.set(idx,t);
    }
+   // Si el itinerario importado no contiene todos los nombres compatibles,
+   // respetar exclusivamente el horario H21 que quedó guardado en CADA movimiento
+   // de ESTA auditoría. Nunca inferir estaciones ni horarios no registrados.
+   for(const [idx,rec] of selectedMovements0774){
+    const t=typeof secs076==='function'?secs076(rec?.planned):null;
+    if(t!==null)planned.set(idx,t);
+   }
    const first=Math.max(0,last-7),finish=Math.min(routeLength-1,Math.max(last+1,6));
-   let times=[];for(let i=first;i<=finish;i++){if(marked.has(i))times.push(marked.get(i));if(planned.has(i))times.push(planned.get(i));}
+   // Alinear relojes a un mismo día de circulación ante cruce de medianoche.
+   const observedClock=[...marked.values()][0];
+   const align=t=>Number.isFinite(observedClock)?t+86400*Math.round((observedClock-t)/86400):t;
+   const alignedReal=new Map([...marked].map(([i,t])=>[i,align(t)]));
+   const alignedH21=new Map([...planned].map(([i,t])=>[i,align(t)]));
+   let times=[];for(let i=first;i<=finish;i++){if(alignedReal.has(i))times.push(alignedReal.get(i));if(alignedH21.has(i))times.push(alignedH21.get(i));}
    if(!times.length)return;
-   const min=Math.min(...times)-120,max=Math.max(...times)+120,W=780,H=470,L=180,R=24,T=42,B=36;
+   const min=Math.min(...times)-120,max=Math.max(...times)+120,W=920,H=520,L=195,R=45,T=48,B=65;
    const x=t=>L+(t-min)/(max-min)*(W-L-R),y=i=>T+(i-first)*(H-T-B)/Math.max(1,finish-first);
    const time=t=>{const n=(Math.round(t)%86400+86400)%86400;return String(Math.floor(n/3600)).padStart(2,'0')+':'+String(Math.floor(n/60)%60).padStart(2,'0')};
-   let out='<rect width="780" height="470" fill="white"/>';
-   for(let j=0;j<5;j++){const tx=min+j*(max-min)/4;out+='<line x1="'+x(tx)+'" x2="'+x(tx)+'" y1="30" y2="450" stroke="#dbe5ec"/><text x="'+x(tx)+'" y="22" font-size="14" text-anchor="middle" fill="#405e6a">'+time(tx)+'</text>';}
+   let out='<rect width="'+W+'" height="'+H+'" fill="white"/>';
+   for(let j=0;j<5;j++){const tx=min+j*(max-min)/4;out+='<line x1="'+x(tx)+'" x2="'+x(tx)+'" y1="32" y2="'+(H-50)+'" stroke="#dbe5ec"/><text x="'+x(tx)+'" y="22" font-size="14" text-anchor="middle" fill="#405e6a">'+time(tx)+'</text>';}
    for(let i=first;i<=finish;i++){out+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(i)+'" y2="'+y(i)+'" stroke="#edf1f4"/><text x="'+(L-8)+'" y="'+(y(i)+5)+'" font-size="13" text-anchor="end" fill="#294f5f">'+esc(route[i])+'</text>';}
-   const pp=[...planned].filter(([i])=>i>=first&&i<=finish).sort((a,b)=>a[0]-b[0]);
-   const rr=[...marked].filter(([i])=>i>=first&&i<=finish).sort((a,b)=>a[0]-b[0]);
+   const pp=[...alignedH21].filter(([i])=>i>=first&&i<=finish).sort((a,b)=>a[0]-b[0]);
+   const rr=[...alignedReal].filter(([i])=>i>=first&&i<=finish).sort((a,b)=>a[0]-b[0]);
    // 0.7.74: clasificación desde el movimiento representado.
    // 0..+3:00 verde, +3:01..+5:00 naranja, >+5:00 rojo,
    // celeste adelantos, violeta sólo cuando la alerta figura en historial.
@@ -3029,21 +3044,40 @@ setInterval(()=>{
     const seconds=Math.round(Math.abs(d));
     return (d<0?'−':'+')+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+' contra H21';
    };
-   out+='<path d="'+pp.map(([i,t],n)=>(n?'L':'M')+x(t).toFixed(1)+','+y(i).toFixed(1)).join(' ')+'" fill="none" stroke="#607b8a" stroke-width="3" stroke-dasharray="7 5"/>';
+   // Trazado teórico punteado destacable incluso cuando coincide casi
+   // con el real. Cortar ante estaciones sin H21; no dibujar interpolaciones.
+   let theoreticalSegments=0;
+   for(let j=1;j<pp.length;j++){
+    const [i1,t1]=pp[j-1],[i2,t2]=pp[j];
+    if(i2-i1!==1)continue;
+    const p1=x(t1)+','+y(i1),p2=x(t2)+','+y(i2);
+    out+='<path d="M'+p1+' L'+p2+'" stroke="white" stroke-width="9" fill="none"/>';
+    out+='<path d="M'+p1+' L'+p2+'" stroke="#475569" stroke-width="4.5" stroke-dasharray="8 6" fill="none"/>';
+    theoreticalSegments++;
+   }
    for(let j=1;j<rr.length;j++){
     const [i1,t1]=rr[j-1],[i2,t2]=rr[j];
     // Tramo toma color de estación de destino. Saltos permanecen punteados.
     out+='<line x1="'+x(t1)+'" y1="'+y(i1)+'" x2="'+x(t2)+'" y2="'+y(i2)+'" stroke="'+color0774(i2,t2)+'" stroke-width="4.5" '+(i2-i1>1?'stroke-dasharray="5 7"':'')+'/>';
    }
-   for(const [i,t] of pp)out+='<circle cx="'+x(t)+'" cy="'+y(i)+'" r="4" fill="#fff" stroke="#607b8a" stroke-width="2"/>';
+   for(const [i,t] of pp)out+='<rect x="'+(x(t)-5)+'" y="'+(y(i)-5)+'" width="10" height="10" rx="1" fill="white" stroke="#475569" stroke-width="2"><title>H21 '+esc(route[i])+' '+time(t)+'</title></rect>';
    for(const [i,t] of rr){
-    const highlighted=isViolet0774(i);
-    out+='<circle cx="'+x(t)+'" cy="'+y(i)+'" r="6" fill="'+color0774(i,t)+'" stroke="'+(highlighted?'#4c1d95':'#fff')+'" stroke-width="'+(highlighted?'3':'2')+'"><title>'+
-     esc(route[i]+' · '+time(t)+' · '+desc0774(i,t)+(highlighted?' · alerta violeta conservada':'')+' · estimación GPS a verificar')+'</title></circle>';
+    const highlighted=isViolet0774(i),color=color0774(i,t),difference=diff0774(i,t);
+    out+='<circle cx="'+x(t)+'" cy="'+y(i)+'" r="6" fill="'+color+'" stroke="'+(highlighted?'#4c1d95':'#fff')+'" stroke-width="'+(highlighted?'3':'2')+'"><title>'+
+     esc(route[i]+' · '+time(t)+' · '+desc0774(i,t)+(highlighted?' · alerta violeta conservada':'')+' · horario auditado a verificar')+'</title></circle>';
+    // Diferencia en m:ss escrita junto a CADA estación, con el mismo color
+    // del punto. Halo blanco para que siga legible sobre los dos trazos.
+    const label=difference===null?'s/H21':desc0774(i,t).split(' contra')[0];
+    const right=x(t)>W-R-100,tx=x(t)+(right?-11:11),anchor=right?'end':'start';
+    out+='<text x="'+tx+'" y="'+(y(i)-12)+'" text-anchor="'+anchor+'" font-size="17" font-weight="800" fill="'+color+'" stroke="white" stroke-width="4" paint-order="stroke" class="diffLabel0839">'+esc(label)+'</text>';
    }
+   out+='<line x1="'+L+'" y1="'+(H-31)+'" x2="'+(L+61)+'" y2="'+(H-31)+'" stroke="#475569" stroke-width="4.5" stroke-dasharray="8 6"/>'+
+    '<text x="'+(L+69)+'" y="'+(H-26)+'" fill="#475569" font-size="14">Teórico H21</text>'+
+    '<line x1="'+(L+240)+'" y1="'+(H-31)+'" x2="'+(L+293)+'" y2="'+(H-31)+'" stroke="#e87922" stroke-width="4.5"/>'+
+    '<text x="'+(L+300)+'" y="'+(H-26)+'" fill="#294f5f" font-size="14">Real por colores · diferencia m:ss</text>';
    for(let i=first;i<=finish;i++)if(!marked.has(i))out+='<text x="'+(W-R-2)+'" y="'+(y(i)+4)+'" text-anchor="end" font-size="12" fill="#8a98a3">sin marca</text>';
    svg.setAttribute('viewBox','0 0 '+W+' '+H);svg.innerHTML=out;
-   note.textContent='Marcha ampliada '+route[first]+' → '+route[finish]+'. H21 gris punteado. Marcha real por movimiento: celeste adelanto, verde hasta +3:00, naranja de +3:01 a +5:00, rojo más de +5:00 y violeta para alerta histórica guardada. Cada tramo refleja el movimiento de destino. Si falta una estación, se muestra trazo discontinuo; no se inventan horarios. Desplazá horizontalmente para verlo completo.';
+   note.textContent='Marcha ampliada '+route[first]+' → '+route[finish]+'. H21 teórico gris punteado ('+pp.length+' marcas, '+theoreticalSegments+' tramos); números junto a estaciones = diferencia real contra H21. Marcha real por movimiento: celeste adelanto, verde hasta +3:00, naranja de +3:01 a +5:00, rojo más de +5:00 y violeta para alerta histórica guardada. Cada tramo refleja el movimiento de destino. Si falta una estación, se muestra trazo discontinuo; no se inventan horarios. Desplazá horizontalmente para verlo completo.';
   }
   function boardUpdate(){
    [['kStation0730','dEst0733'],['kDelay0730','dDem0733'],['kDwell0730','dPer0733'],['kStops0730','dPar0733'],['speedCompare0732','dVelText0733'],['provisional0730','dBolText0733'],['statsLabel0730','dDiffNote0733'],['auditStatus077','dMarchNote0733'],['trendResult0720','dTrendNote0733']].forEach(p=>copy(p[0],p[1]));
