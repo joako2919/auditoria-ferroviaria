@@ -6226,12 +6226,12 @@ function snapshot(a,records,events,samples,violet){
  const high=gps.filter(x=>Number.isFinite(x.v)).reduce((v,x)=>Math.max(v,x.v),-Infinity);
  return {id:aid,tren:a?.tren||'',fecha:a?.fecha||'',estado:a?.state||'',
    estaciones:new Set(move.map(r=>r.station).filter(Boolean)).size,movimientos:move.length,
-   comparados:checked.length,h21,carteles:sign.length,signs,novedades:news.length,
+   comparados:checked.length,porcentajeH21:move.length?Math.round(100*checked.length/move.length):null,h21,carteles:sign.length,signs,novedades:news.length,
    detenciones:stops.length,detencionesConDuracion:lengths.length,detencionSegundos:stopSeconds,
    permanencias:dwell.length,permanenciaSegundos:dwell.reduce((x,y)=>x+y.seconds,0),
    permanenciaMayor:dwell.reduce((max,x)=>!max||x.seconds>max.seconds?x:max,null),
    ultimoDesfase:checked.length?signed(checked.slice().sort((x,y)=>(x.time||0)-(y.time||0)).at(-1).diff):'—',
-   velocidad:velocity,velocidadMuestras:gps.length,velocidadMaxima:Number.isFinite(high)?high:null,
+   velocidad:velocity,velocidadMuestras:gps.length,porcentajeVelocidad:gps.length?Math.round(100*(velocity.dentro+velocity.revisar+velocity.superacion_posible)/gps.length):null,velocidadMaxima:Number.isFinite(high)?high:null,
    alertaVelocidad:news.filter(x=>/gps-0732|gps-modo50-0831/.test(String(x.source||''))).length,
    boletinCotejado:false,modo50Activo:mode.active===true,
    modo50Cambios:Array.isArray(mode.cambios)?mode.cambios.length:0,
@@ -6273,6 +6273,8 @@ function build(a,data){
  const cards=make('div',undefined,'dashCards0836');
  metric(cards,'Estaciones con movimientos',data.estaciones+'/23');
  metric(cards,'Movimientos · con H21',data.comparados+'/'+data.movimientos);
+ metric(cards,'Cobertura horaria H21',data.porcentajeH21===null?'Sin movimientos':data.porcentajeH21+'% cotejado');
+ metric(cards,'Cobertura de velocidad GPS',data.porcentajeVelocidad===null?'Sin muestras':data.porcentajeVelocidad+'% cotejado');
  metric(cards,'Último desvío H21 observado',data.modo50Activo?'Suspendido':data.ultimoDesfase);
  metric(cards,'Permanencias con llegada/partida',data.permanencias+' · '+clock(data.permanenciaSegundos));
  metric(cards,'Detenciones registradas',data.detenciones+' · '+clock(data.detencionSegundos)+' comprobados');
@@ -6292,6 +6294,10 @@ function build(a,data){
   {label:'Naranja · 3–5:00',n:data.h21.naranja,color:'#e87922'},
   {label:'Rojo · >5:00',n:data.h21.rojo,color:'#d32626'},
   {label:'Violeta · alerta histórica',n:data.h21.violeta,color:'#7e22ce'}
+ ]);
+ bars(groups,'Cobertura horaria · datos registrados',[
+  {label:'Con H21 cotejable',n:data.comparados,color:'#21864a'},
+  {label:'Sin H21 cotejable',n:data.movimientos-data.comparados,color:'#eab308'}
  ]);
  bars(groups,'Carteles · resultado visual documentado',[
   {label:'Visto / correcto',n:data.signs.visto,color:'#168044'},
@@ -6317,7 +6323,7 @@ function build(a,data){
  root.appendChild(groups);
  root.appendChild(make('p','Los seis colores H21 describen tiempos observados; violeta es alerta histórica independiente, no otro movimiento. '+
   'Los colores de velocidad clasifican muestras GPS, no prueban infracciones ni cumplimiento. '+
-  '«No observado» no significa «faltante». Sin datos no equivale a cero anomalías. '+
+  '«No observado» no significa «faltante». Los porcentajes son cobertura de datos, no cumplimiento ni desempeño. Sin datos no equivale a cero anomalías. '+
   (data.modo50Activo?'Durante modo 50 no se comparan horarios H21; las cifras H21 corresponden a períodos anteriores. ':'')+
   'El cotejo documental, el PK y el GPS requieren verificación humana.','dashCaution0836'));
  return root;
@@ -6347,11 +6353,11 @@ function render(){
   else{
    const desc=[
     'Tren '+d.tren+' · '+d.fecha+' · ID '+d.id+' · '+(d.modo50Activo?'MODO 50 ACTIVO, H21 suspendido':d.modo50Historial?'Incluye períodos excepcionales históricos':'H21 ordinario'),
-    'Estaciones '+d.estaciones+'/23; movimientos '+d.movimientos+'; cotejados H21 '+d.comparados+'; sin H21 '+d.h21.amarillo+'; último desvío '+(d.modo50Activo?'suspendido':d.ultimoDesfase),
+    'Estaciones '+d.estaciones+'/23; movimientos '+d.movimientos+'; cotejados H21 '+d.comparados+'; sin H21 '+(d.movimientos-d.comparados)+'; cobertura '+(d.porcentajeH21===null?'sin movimientos':d.porcentajeH21+'%')+'; último desvío '+(d.modo50Activo?'suspendido':d.ultimoDesfase),
     'H21: adelantos '+d.h21.celeste+', verde '+d.h21.verde+', naranja '+d.h21.naranja+', rojo '+d.h21.rojo+', violeta histórico '+d.h21.violeta,
     'Carteles '+d.carteles+': visto '+d.signs.visto+', anomalía '+d.signs.anomalia+', faltante declarado '+d.signs.faltante+', no observado '+d.signs.no_observado+', no controlado '+d.signs.no_controlado+', sin verificar '+d.signs.sin_verificar,
     'Detenciones '+d.detenciones+' (con duración '+d.detencionesConDuracion+', tiempo '+clock(d.detencionSegundos)+'); permanencias '+d.permanencias+' ('+clock(d.permanenciaSegundos)+'); novedades '+d.novedades,
-    'Velocidades: muestras '+d.velocidadMuestras+', dentro '+d.velocidad.dentro+', revisar '+d.velocidad.revisar+', posible superación '+d.velocidad.superacion_posible+', sin cotejo '+d.velocidad.sin_cotejo+', modo 50 '+d.velocidad.modo50+', cortes GPS '+d.velocidad.cortes+', avisos pendientes '+d.alertaVelocidad,
+    'Velocidades: muestras '+d.velocidadMuestras+', cobertura '+(d.porcentajeVelocidad===null?'sin muestras':d.porcentajeVelocidad+'%')+', dentro '+d.velocidad.dentro+', revisar '+d.velocidad.revisar+', posible superación '+d.velocidad.superacion_posible+', sin cotejo '+d.velocidad.sin_cotejo+', modo 50 '+d.velocidad.modo50+', cortes GPS '+d.velocidad.cortes+', avisos pendientes '+d.alertaVelocidad,
     'Los datos GPS y colores son orientativos; no certifican infracciones ni cumplimiento. La ausencia de datos no acredita normalidad.'
    ];
    for(const line of desc)out.appendChild(make('p',line));
