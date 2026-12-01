@@ -903,7 +903,8 @@ function parseBulletin079(rows,source){
    const line=clean079(rows[i]);if(!line)continue;
    if(/^V[IÍ]A\s+ASCENDENTE\b/i.test(line)){direction='ascendente';continue;}
    if(/^V[IÍ]A\s+DESCENDENTE\b/i.test(line)){direction='descendente';continue;}
-   if(isSectionEnd(line))break;
+   // Si la primera pagina es de cuadrillas, no cortar antes de las precauciones.
+   if(direction&&isSectionEnd(line))break;
    if(!direction)continue;
    const m=line.match(start);if(!m)continue;
    const numero=+m[1];if(numero<1||numero>60)continue;
@@ -913,11 +914,12 @@ function parseBulletin079(rows,source){
    const before=clean079(rows[i-1]||''),after=clean079(rows[i+1]||'');
    const isPANText=t=>/(?:P\.?\s*A\.?\s*N\.?|PAILLET[EÉ])[\s\S]{0,120}CLAUSURAD[OA]|CLAUSURAD[OA][\s\S]{0,100}(?:P\.?\s*A\.?\s*N\.?|PAILLET[EÉ])/i.test(t);
    const beforePAN=isPANText(before),afterPAN=isPANText(after),ownPAN=isPANText(tail);
+   const isHorn=t=>/ANUNCIARSE\s+CON\s+TOQUE\s+DE\s+BOCINA/i.test(t);
    const alertas=[];
    const isSpeed=Boolean(vm);
    // Una velocidad escrita en su propia fila tiene prioridad frente a avisos de otra fila.
    let tipo=isSpeed?'precaucion_velocidad':'pendiente_clasificacion';
-   if(!isSpeed&&inicio===fin&&(ownPAN||beforePAN||afterPAN))tipo='clausura_pan';
+   if(!isSpeed&&inicio===fin&&!isHorn(before)&&!isHorn(tail)&&(ownPAN||beforePAN||afterPAN))tipo='clausura_pan';
    let motivo='';
    if(isSpeed){
      // No arrastrar texto P.A.N. Pailleté de la próxima fila.
@@ -6308,10 +6310,15 @@ function snapshot(a,records,events,samples,violet){
  const move=rec.filter(r=>r.kind==='movimiento076'),sign=rec.filter(r=>r.kind==='cartel076');
  const stops=evt.filter(r=>r.kind==='detencion'),news=evt.filter(r=>r.kind==='novedad');
  const gps=(aid&&Array.isArray(samples)?samples:[]).filter(r=>r&&(!r.auditId||r.auditId===aid)&&Number.isFinite(r.t)).slice().sort((x,y)=>x.t-y.t);
- const h21={celeste:0,verde:0,amarillo:0,naranja:0,rojo:0,violeta:0};
+ const h21={celeste:0,verde:0,naranja:0,rojo:0,violeta:0};
+ const sinH21=[];
  for(const r of move){
   const d=r.diff;
-  if(!Number.isFinite(d)||!r.planned){h21.amarillo++;continue}
+  if(!Number.isFinite(d)||!r.planned){
+   sinH21.push({estacion:String(r.station||'Estación sin identificar'),movimiento:String(r.move||'Movimiento sin identificar'),
+     horaReal:String(r.actual||'sin hora'),motivo:!r.planned?'No existe horario H21 de este tipo de movimiento en los datos cargados para el servicio':'No se pudo calcular una diferencia horaria válida'});
+   continue;
+  }
   if(d<0)h21.celeste++;
   else if(d<180)h21.verde++;
   else if(d<=300)h21.naranja++;
@@ -6355,7 +6362,7 @@ function snapshot(a,records,events,samples,violet){
  const high=gps.filter(x=>Number.isFinite(x.v)).reduce((v,x)=>Math.max(v,x.v),-Infinity);
  return {id:aid,tren:a?.tren||'',fecha:a?.fecha||'',estado:a?.state||'',
    estaciones:new Set(move.map(r=>r.station).filter(Boolean)).size,movimientos:move.length,
-   comparados:checked.length,porcentajeH21:move.length?Math.round(100*checked.length/move.length):null,h21,carteles:sign.length,signs,novedades:news.length,
+   comparados:checked.length,porcentajeH21:move.length?Math.round(100*checked.length/move.length):null,h21,sinH21,carteles:sign.length,signs,novedades:news.length,
    detenciones:stops.length,detencionesConDuracion:lengths.length,detencionSegundos:stopSeconds,
    permanencias:dwell.length,permanenciaSegundos:dwell.reduce((x,y)=>x+y.seconds,0),
    permanenciaMayor:dwell.reduce((max,x)=>!max||x.seconds>max.seconds?x:max,null),
@@ -6419,18 +6426,24 @@ function build(a,data){
  metric(cards,'Modo excepcional · muestras / cambios',data.velocidad.modo50+' / '+data.modo50Cambios);
  root.appendChild(cards);
  const groups=make('div',undefined,'dashGroups0836');
- bars(groups,'Horarios H21 · seis indicadores',[
+ bars(groups,'Horarios H21 · clasificación de tiempos (sin datos faltantes)',[
   {label:'Celeste · adelanto',n:data.h21.celeste,color:'#159ad1'},
   {label:'Verde · <3:00',n:data.h21.verde,color:'#21864a'},
-  {label:'Amarillo · sin H21',n:data.h21.amarillo,color:'#eab308'},
   {label:'Naranja · 3–5:00',n:data.h21.naranja,color:'#e87922'},
   {label:'Rojo · >5:00',n:data.h21.rojo,color:'#d32626'},
   {label:'Violeta · alerta histórica',n:data.h21.violeta,color:'#7e22ce'}
  ]);
- bars(groups,'Cobertura horaria · datos registrados',[
+ bars(groups,'Cobertura horaria · datos registrados (no es una escala de demoras)',[
   {label:'Con H21 cotejable',n:data.comparados,color:'#21864a'},
-  {label:'Sin H21 cotejable',n:data.movimientos-data.comparados,color:'#eab308'}
+  {label:'Sin H21 cotejable · pendiente',n:data.sinH21.length,color:'#64748b'}
  ]);
+ if(data.sinH21.length){
+  const detail=make('details',undefined,'dashGroup0836'),heading=make('summary','Revisar '+data.sinH21.length+' movimiento(s) sin comparación H21');
+  detail.appendChild(heading);
+  detail.appendChild(make('p','No se asigna color de puntualidad ni se inventa un horario. Revisá la carga H21 del servicio, estación y tipo de movimiento.','dashMeta0836'));
+  for(const m of data.sinH21){detail.appendChild(make('p',m.estacion+' · '+m.movimiento+' · hora real '+m.horaReal+' · '+m.motivo,'dashMeta0836'));}
+  groups.appendChild(detail);
+ }
  bars(groups,'Carteles · resultado visual documentado',[
   {label:'Visto / correcto',n:data.signs.visto,color:'#168044'},
   {label:'Anomalía',n:data.signs.anomalia,color:'#d97706'},
@@ -6453,7 +6466,7 @@ function build(a,data){
  ];
  bars(groups,'Permanencia, detenciones y cortes',stopBar);
  root.appendChild(groups);
- root.appendChild(make('p','Los seis colores H21 describen tiempos observados; violeta es alerta histórica independiente, no otro movimiento. '+
+ root.appendChild(make('p','Los colores de puntualidad H21 solo se asignan cuando existe comparación real-teórica; violeta es alerta histórica independiente, no otro movimiento. Los movimientos sin H21 aparecen en cobertura documental gris y no como demoras. '+
   'Los colores de velocidad clasifican muestras GPS, no prueban infracciones ni cumplimiento. '+
   '«No observado» no significa «faltante». El 100% H21 se refiere a movimientos registrados, NO al total de estaciones. ' +
   'Las muestras con precisión nominal GPS/PK no equivalen a velocidades cotejadas. Los intervalos entre lecturas GPS y episodios de pérdida del seguimiento se calculan de forma distinta; no se suman entre sí. ' +
