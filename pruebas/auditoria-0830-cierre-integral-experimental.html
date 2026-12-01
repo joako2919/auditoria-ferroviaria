@@ -6142,4 +6142,227 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 })();
 </script>
 
+
+<style id="dashboardIntegral0836Css">
+#dashboardIntegral0836{border:1px solid #ccdee7;border-radius:13px;padding:13px;margin:12px 0;background:#fff;color:#1f2937}
+#dashboardIntegral0836 h3{font-size:17px;margin:0 0 5px}
+#dashboardIntegral0836 .dashMeta0836{font-size:12px;color:#475569;line-height:1.5;overflow-wrap:anywhere;margin:5px 0 12px}
+#dashboardIntegral0836 .dashCards0836{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:9px 0}
+#dashboardIntegral0836 .dashCard0836{border:1px solid #d9e4eb;border-radius:10px;padding:10px;background:#f6fafc;min-width:0}
+#dashboardIntegral0836 .dashCard0836 strong{display:block;font-size:20px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#dashboardIntegral0836 .dashCard0836 span{font-size:12px;color:#435668;line-height:1.35}
+#dashboardIntegral0836 .dashGroups0836{display:grid;grid-template-columns:minmax(0,1fr);gap:11px;margin-top:12px}
+#dashboardIntegral0836 .dashGroup0836{border:1px solid #e2e8f0;border-radius:10px;padding:10px;min-width:0}
+#dashboardIntegral0836 .dashGroup0836 h4{font-size:13px;margin:0 0 9px}
+#dashboardIntegral0836 .dashLine0836{display:grid;grid-template-columns:110px minmax(0,1fr) 43px;align-items:center;gap:6px;font-size:11px;margin:7px 0}
+#dashboardIntegral0836 .dashLine0836 span{overflow-wrap:anywhere}
+#dashboardIntegral0836 .dashTrack0836{height:11px;background:#edf2f5;border-radius:7px;overflow:hidden}
+#dashboardIntegral0836 .dashFill0836{height:100%;border-radius:7px;min-width:0}
+#dashboardIntegral0836 .dashCount0836{text-align:right;font-variant-numeric:tabular-nums}
+#dashboardIntegral0836 .dashCaution0836{font-size:12px;line-height:1.5;color:#475569;border-left:4px solid #a3aab3;padding:7px 10px;background:#f8fafc}
+#dashboardStats0733[data-pane="graficos"] #dashboardIntegral0836{display:none!important}
+@media(min-width:760px){#dashboardIntegral0836 .dashCards0836{grid-template-columns:repeat(4,minmax(0,1fr))}#dashboardIntegral0836 .dashGroups0836{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media print{#dashboardIntegral0836{display:none!important}#informeIntegral0836{font-size:9pt;break-inside:avoid}#informeIntegral0836 h3{font-size:13pt;margin:8mm 0 3mm}}
+</style>
+<script id="dashboardIntegral0836Js">
+/* 0.8.3: dashboard de SOLO LECTURA por auditId.
+   Diferenciar datos observados, falta de dato y evidencia GPS no certificada. */
+(function(){
+'use strict';
+const q=id=>document.getElementById(id);
+const readArray=key=>{try{const rows=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(rows)?rows:[]}catch(_){return []}};
+const clock=s=>Number.isFinite(s)?Math.floor(Math.max(0,s)/60)+':'+String(Math.round(Math.max(0,s))%60).padStart(2,'0'):'—';
+const signed=s=>Number.isFinite(s)?(s>0?'+':s<0?'−':'')+clock(Math.abs(s)):'—';
+function snapshot(a,records,events,samples,violet){
+ const aid=a?.id||null;
+ const mine=rows=>aid&&Array.isArray(rows)?rows.filter(r=>r&&r.auditId===aid):[];
+ const rec=mine(records),evt=mine(events);
+ const move=rec.filter(r=>r.kind==='movimiento076'),sign=rec.filter(r=>r.kind==='cartel076');
+ const stops=evt.filter(r=>r.kind==='detencion'),news=evt.filter(r=>r.kind==='novedad');
+ const gps=(aid&&Array.isArray(samples)?samples:[]).filter(r=>r&&(!r.auditId||r.auditId===aid)&&Number.isFinite(r.t)).slice().sort((x,y)=>x.t-y.t);
+ const h21={celeste:0,verde:0,amarillo:0,naranja:0,rojo:0,violeta:0};
+ for(const r of move){
+  const d=r.diff;
+  if(!Number.isFinite(d)||!r.planned){h21.amarillo++;continue}
+  if(d<0)h21.celeste++;
+  else if(d<180)h21.verde++;
+  else if(d<=300)h21.naranja++;
+  else h21.rojo++;
+ }
+ const checked=move.filter(r=>Number.isFinite(r.diff)&&r.planned);
+ const alerts=aid&&Array.isArray(violet)?violet.filter(x=>!x?.auditId||x.auditId===aid):[];
+ h21.violeta=Math.max(checked.filter(r=>r.diff>300).length,alerts.length);
+ const signs={visto:0,anomalia:0,faltante:0,no_observado:0,no_controlado:0,sin_verificar:0};
+ for(const r of sign){
+  const v=String(r.result||'');
+  if(v==='correcto'||v==='visto')signs.visto++;
+  else if(v==='anomalia')signs.anomalia++;
+  else if(v==='faltante')signs.faltante++;
+  else if(v==='no_observado')signs.no_observado++;
+  else if(v==='no_controlado')signs.no_controlado++;
+  else signs.sin_verificar++;
+ }
+ const velocity={dentro:0,revisar:0,superacion_posible:0,sin_cotejo:0,modo50:0,cortes:0};
+ for(let i=0;i<gps.length;i++){
+  const p=gps[i];const category=['dentro','revisar','superacion_posible'].includes(p.estado)?p.estado:'sin_cotejo';
+  velocity[category]++;
+  if(p.modo50===true)velocity.modo50++;
+  if(i>0&&gps[i].t-gps[i-1].t>20000)velocity.cortes++;
+ }
+ const dwell=[];
+ const openArrivals=new Map();
+ for(const m of move.slice().filter(r=>Number.isFinite(r.time)).sort((x,y)=>x.time-y.time)){
+  const st=String(m.station||'').trim();if(!st)continue;
+  if(m.move==='llegada')openArrivals.set(st,m.time);
+  if(m.move==='partida'&&openArrivals.has(st)){
+   const t=(m.time-openArrivals.get(st))/1000;
+   if(t>=0&&t<=7200)dwell.push({station:st,seconds:Math.round(t)});
+   openArrivals.delete(st);
+  }
+ }
+ const lengths=stops.filter(x=>Number.isFinite(x.duration)&&x.duration>=0);
+ const stopSeconds=lengths.reduce((a,x)=>a+x.duration,0);
+ const mode=a?.modo50_0831||{};
+ const high=gps.filter(x=>Number.isFinite(x.v)).reduce((v,x)=>Math.max(v,x.v),-Infinity);
+ return {id:aid,tren:a?.tren||'',fecha:a?.fecha||'',estado:a?.state||'',
+   estaciones:new Set(move.map(r=>r.station).filter(Boolean)).size,movimientos:move.length,
+   comparados:checked.length,h21,carteles:sign.length,signs,novedades:news.length,
+   detenciones:stops.length,detencionesConDuracion:lengths.length,detencionSegundos:stopSeconds,
+   permanencias:dwell.length,permanenciaSegundos:dwell.reduce((x,y)=>x+y.seconds,0),
+   permanenciaMayor:dwell.reduce((max,x)=>!max||x.seconds>max.seconds?x:max,null),
+   ultimoDesfase:checked.length?signed(checked.slice().sort((x,y)=>(x.time||0)-(y.time||0)).at(-1).diff):'—',
+   velocidad:velocity,velocidadMuestras:gps.length,velocidadMaxima:Number.isFinite(high)?high:null,
+   alertaVelocidad:news.filter(x=>/gps-0732|gps-modo50-0831/.test(String(x.source||''))).length,
+   boletinCotejado:false,modo50Activo:mode.active===true,
+   modo50Cambios:Array.isArray(mode.cambios)?mode.cambios.length:0,
+   modo50Historial:!!(Array.isArray(mode.cambios)&&mode.cambios.length)};
+}
+function make(tag,content,cls){
+ const el=document.createElement(tag);if(cls)el.className=cls;
+ if(content!==undefined)el.textContent=String(content);
+ return el;
+}
+function metric(host,label,value){
+ const card=make('div',undefined,'dashCard0836');
+ card.append(make('strong',value),make('span',label));host.appendChild(card);
+}
+function bars(host,title,items){
+ const area=make('section',undefined,'dashGroup0836');area.appendChild(make('h4',title));
+ const max=Math.max(1,...items.map(x=>x.n));
+ for(const item of items){
+  const row=make('div',undefined,'dashLine0836');
+  const name=make('span',item.label);
+  const track=make('div',undefined,'dashTrack0836');
+  const fill=make('div',undefined,'dashFill0836');
+  fill.style.backgroundColor=item.color;fill.style.width=Math.max(0,Math.min(100,item.n/max*100))+'%';
+  fill.title=item.label+' '+item.n;
+  track.appendChild(fill);
+  row.append(name,track,make('strong',item.n,'dashCount0836'));area.appendChild(row);
+ }
+ host.appendChild(area);
+}
+function build(a,data){
+ const root=make('section',undefined,'dashboardIntegral0836');root.id='dashboardIntegral0836';
+ root.appendChild(make('h3','Tablero integral · datos del servicio'));
+ if(!data.id){
+  root.appendChild(make('p','Sin auditoría seleccionada. No se suman registros de fechas ni servicios anteriores.','dashMeta0836'));return root;
+ }
+ root.appendChild(make('p','Tren '+data.tren+' · '+data.fecha+' · ID '+data.id+
+   ' · '+(data.modo50Activo?'Modo excepcional 50 km/h ACTIVO, H21 suspendido':data.modo50Historial?'Incluye períodos históricos bajo modo 50 km/h':'Modo H21 ordinario')+
+   '. Movimientos horarios previos conservados por separado.','dashMeta0836'));
+ const cards=make('div',undefined,'dashCards0836');
+ metric(cards,'Estaciones con movimientos',data.estaciones+'/23');
+ metric(cards,'Movimientos · con H21',data.comparados+'/'+data.movimientos);
+ metric(cards,'Último desvío H21 observado',data.modo50Activo?'Suspendido':data.ultimoDesfase);
+ metric(cards,'Permanencias con llegada/partida',data.permanencias+' · '+clock(data.permanenciaSegundos));
+ metric(cards,'Detenciones registradas',data.detenciones+' · '+clock(data.detencionSegundos)+' comprobados');
+ metric(cards,'Novedades de la auditoría',data.novedades);
+ metric(cards,'Carteles con resultado registrado',data.carteles);
+ metric(cards,'Velocidad GPS máxima registrada',data.velocidadMaxima===null?'Sin muestras':data.velocidadMaxima.toFixed(1)+' km/h');
+ metric(cards,'Cortes en serie GPS >20 segundos',data.velocidad.cortes);
+ metric(cards,'Avisos GPS de velocidad por cotejar',data.alertaVelocidad);
+ metric(cards,'Muestras GPS sin cotejo documental',data.velocidad.sin_cotejo);
+ metric(cards,'Modo excepcional · muestras / cambios',data.velocidad.modo50+' / '+data.modo50Cambios);
+ root.appendChild(cards);
+ const groups=make('div',undefined,'dashGroups0836');
+ bars(groups,'Horarios H21 · seis indicadores',[
+  {label:'Celeste · adelanto',n:data.h21.celeste,color:'#159ad1'},
+  {label:'Verde · <3:00',n:data.h21.verde,color:'#21864a'},
+  {label:'Amarillo · sin H21',n:data.h21.amarillo,color:'#eab308'},
+  {label:'Naranja · 3–5:00',n:data.h21.naranja,color:'#e87922'},
+  {label:'Rojo · >5:00',n:data.h21.rojo,color:'#d32626'},
+  {label:'Violeta · alerta histórica',n:data.h21.violeta,color:'#7e22ce'}
+ ]);
+ bars(groups,'Carteles · resultado visual documentado',[
+  {label:'Visto / correcto',n:data.signs.visto,color:'#168044'},
+  {label:'Anomalía',n:data.signs.anomalia,color:'#d97706'},
+  {label:'Faltante declarado',n:data.signs.faltante,color:'#b91c1c'},
+  {label:'No observado',n:data.signs.no_observado,color:'#0284c7'},
+  {label:'No controlado',n:data.signs.no_controlado,color:'#64748b'},
+  {label:'Sin verificar',n:data.signs.sin_verificar,color:'#94a3b8'}
+ ]);
+ bars(groups,'Velocidades GPS · clasificación experimental',[
+  {label:'Dentro de referencia',n:data.velocidad.dentro,color:'#168044'},
+  {label:'Revisar',n:data.velocidad.revisar,color:'#e68a12'},
+  {label:'Posible superación',n:data.velocidad.superacion_posible,color:'#c72c35'},
+  {label:'Sin cotejo confiable',n:data.velocidad.sin_cotejo,color:'#0b8196'}
+ ]);
+ const stopBar=[
+  {label:'Detenciones con duración',n:data.detencionesConDuracion,color:'#7e22ce'},
+  {label:'Duración sin verificar',n:data.detenciones-data.detencionesConDuracion,color:'#94a3b8'},
+  {label:'Permanencias en estación',n:data.permanencias,color:'#0b8196'},
+  {label:'Cortes GPS >20 s',n:data.velocidad.cortes,color:'#d97706'}
+ ];
+ bars(groups,'Permanencia, detenciones y cortes',stopBar);
+ root.appendChild(groups);
+ root.appendChild(make('p','Los seis colores H21 describen tiempos observados; violeta es alerta histórica independiente, no otro movimiento. '+
+  'Los colores de velocidad clasifican muestras GPS, no prueban infracciones ni cumplimiento. '+
+  '«No observado» no significa «faltante». Sin datos no equivale a cero anomalías. '+
+  (data.modo50Activo?'Durante modo 50 no se comparan horarios H21; las cifras H21 corresponden a períodos anteriores. ':'')+
+  'El cotejo documental, el PK y el GPS requieren verificación humana.','dashCaution0836'));
+ return root;
+}
+function render(){
+ const a=window.AuditoriaGPS0728?.getActive?.()||null;
+ const records=typeof records076!=='undefined'&&Array.isArray(records076)?records076:[];
+ const events=typeof state!=='undefined'&&Array.isArray(state.events)?state.events:[];
+ const samples=a?.id?readArray('auditoria_bn_0732_speed_history_'+a.id):[];
+ const violet=a?.id?readArray('audit_bn_violet_alerts_0763_'+a.id):[];
+ const d=snapshot(a,records,events,samples,violet);
+ const board=q('dashboardStats0733'),report=q('printReport0720');
+ if(board){
+  const prev=q('dashboardIntegral0836'),next=build(a,d);
+  if(prev)prev.replaceWith(next);
+  else{
+   const nav=q('dashboardPanelSelect0744');
+   if(nav&&nav.parentElement===board)nav.after(next);
+   else board.insertBefore(next,board.children[1]||null);
+  }
+ }
+ if(report){
+  const previous=q('informeIntegral0836');
+  const out=make('section');out.id='informeIntegral0836';
+  out.appendChild(make('h3','Resumen integral de auditoría'));
+  if(!d.id)out.appendChild(make('p','Sin auditoría seleccionada; no se incluyen registros de otros servicios.'));
+  else{
+   const desc=[
+    'Tren '+d.tren+' · '+d.fecha+' · ID '+d.id+' · '+(d.modo50Activo?'MODO 50 ACTIVO, H21 suspendido':d.modo50Historial?'Incluye períodos excepcionales históricos':'H21 ordinario'),
+    'Estaciones '+d.estaciones+'/23; movimientos '+d.movimientos+'; cotejados H21 '+d.comparados+'; sin H21 '+d.h21.amarillo+'; último desvío '+(d.modo50Activo?'suspendido':d.ultimoDesfase),
+    'H21: adelantos '+d.h21.celeste+', verde '+d.h21.verde+', naranja '+d.h21.naranja+', rojo '+d.h21.rojo+', violeta histórico '+d.h21.violeta,
+    'Carteles '+d.carteles+': visto '+d.signs.visto+', anomalía '+d.signs.anomalia+', faltante declarado '+d.signs.faltante+', no observado '+d.signs.no_observado+', no controlado '+d.signs.no_controlado+', sin verificar '+d.signs.sin_verificar,
+    'Detenciones '+d.detenciones+' (con duración '+d.detencionesConDuracion+', tiempo '+clock(d.detencionSegundos)+'); permanencias '+d.permanencias+' ('+clock(d.permanenciaSegundos)+'); novedades '+d.novedades,
+    'Velocidades: muestras '+d.velocidadMuestras+', dentro '+d.velocidad.dentro+', revisar '+d.velocidad.revisar+', posible superación '+d.velocidad.superacion_posible+', sin cotejo '+d.velocidad.sin_cotejo+', modo 50 '+d.velocidad.modo50+', cortes GPS '+d.velocidad.cortes+', avisos pendientes '+d.alertaVelocidad,
+    'Los datos GPS y colores son orientativos; no certifican infracciones ni cumplimiento. La ausencia de datos no acredita normalidad.'
+   ];
+   for(const line of desc)out.appendChild(make('p',line));
+  }
+  if(previous)previous.replaceWith(out);else report.insertBefore(out,report.querySelector('.buttons')||null);
+ }
+ return d;
+}
+function boot(){render();setInterval(render,4500);window.addEventListener('beforeprint',render)}
+window.AuditoriaDashboard0836={snapshot,render,build};
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
+})();
+</script>
 </body></html>
