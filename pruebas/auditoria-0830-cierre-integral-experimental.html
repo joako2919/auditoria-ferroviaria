@@ -2902,7 +2902,7 @@ setInterval(()=>{
   }
   const bulletin=typeof vigente080==='function'?vigente080():null;
   const items=bulletin&&Array.isArray(bulletin.registros)?bulletin.registros:[];
-  const closures=items.filter(r=>r.tipo==='clausura_pan').length;
+  const closures=(Array.isArray(bulletin?.informativos)?bulletin.informativos:items.filter(r=>r.tipo!=='precaucion_velocidad')).filter(r=>r.tipo==='clausura_pan').length;
   const candidates=provisional();
   q('provisional0730').textContent='Velocidades provisorias consultables: '+candidates.length+' · Clausuras PAN en boletín: '+closures+' · '+(bulletin?'Último PDF: '+bulletin.archivo:'sin PDF de boletín guardado')+' · '+(cotejoValido0830()?'cotejo confirmado':'cotejo pendiente')+'. No acredita vigencia operativa.';
   updateStats();
@@ -4332,8 +4332,9 @@ setInterval(()=>{
   const bulletin=typeof vigente080==='function'?vigente080():null;
   const rows=Array.isArray(bulletin?.registros)?bulletin.registros:[];
   const speedsPDF=rows.filter(x=>x&&x.tipo==='precaucion_velocidad').length;
-  const closures=rows.filter(x=>x&&x.tipo==='clausura_pan').length;
-  const notices=rows.length-speedsPDF-closures;
+  const notes=Array.isArray(bulletin?.informativos)?bulletin.informativos:rows.filter(x=>x?.tipo!=='precaucion_velocidad');
+  const closures=notes.filter(x=>x&&x.tipo==='clausura_pan').length;
+  const notices=notes.length-closures;
   let permanent=[];
   try{const src=$('permanentJSON0730')?.textContent;const parsed=JSON.parse(src||'[]');if(Array.isArray(parsed))permanent=parsed}catch(_){}
   let samples=[];
@@ -5859,13 +5860,14 @@ function review(){
  guard();
  const a=audit(),b=boletin(),rows=Array.isArray(b?.registros)?b.registros:[];
  const speeds=rows.filter(x=>x?.tipo==='precaucion_velocidad');
- const pans=rows.filter(x=>x?.tipo==='clausura_pan');
+ const info=Array.isArray(b?.informativos)?b.informativos:rows.filter(x=>x?.tipo!=='precaucion_velocidad');
+ const pans=info.filter(x=>x?.tipo==='clausura_pan');
  const observed=Array.isArray(b?.observados)?b.observados:[];
  const valid=!!a?.id&&!!b&&dateAR(a.fecha)===String(b.fecha||'').trim()&&speeds.length>0;
  meta.textContent=!b?'Sin boletín PDF guardado. Abrí Bases e importá el boletín antes de confirmar.':
   'Servicio '+(a?.tren||'sin iniciar')+' · Auditoría '+(dateAR(a?.fecha)||'sin fecha')+
   ' · Documento: '+String(b.archivo||'archivo local')+' · Fecha boletín: '+String(b.fecha||'sin fecha')+
-  ' · '+speeds.length+' precauciones de velocidad · '+pans.length+' PAN · '+observed.length+' observaciones documentales.';
+  ' · '+speeds.length+' precauciones de velocidad · '+info.length+' notas informativas ('+pans.length+' PAN) · '+observed.length+' velocidades en revisión.';
  items.replaceChildren();
  if(!rows.length)items.appendChild(create('li','No hay registros documentales para revisar.'));
  else for(const r of rows){
@@ -5874,6 +5876,7 @@ function review(){
    ' · '+String(r.via||'vía sin confirmar')+' · '+String(r.inicio||'PK ?')+' → '+String(r.fin||'PK ?');
   items.appendChild(create('li',linea));
  }
+ if(info.length)items.appendChild(create('li',info.length+' avisos PAN, bocina u otras indicaciones transcritos aparte; no se aplican a velocidad GPS.'));
  if(observed.length)items.appendChild(create('li','ATENCIÓN: '+observed.length+' registro(s) documental(es) observado(s), excluidos de control automático; cotejar con original.'));
  reviewCheck.checked=false;reviewCheck.disabled=!valid;
  confirmBtn.disabled=true;
@@ -6720,14 +6723,23 @@ function renderReport(force=false){
  table(root,'Interrupciones entre lecturas GPS (>20 s)',['Última lectura','Siguiente','Intervalo','Criterio'],gaps);
  const bstat=create('p');
  bstat.textContent=bulletin?'Boletín de la misma fecha: '+bulletin.fecha+' · '+(bulletin.archivo||'archivo no indicado')+
-  ' · '+(bulletin.registros||[]).length+' registros extraídos · '+(bulletin.observados||[]).length+
-  ' observados · documento completo: '+(bulletin.documentoCompleto===true?'declarado completo':'NO, solo secciones extraídas')+'.':
+  ' · '+(bulletin.registros||[]).filter(x=>x.tipo==='precaucion_velocidad').length+' velocidades · '+
+  (Array.isArray(bulletin.informativos)?bulletin.informativos.length:(bulletin.registros||[]).filter(x=>x.tipo!=='precaucion_velocidad').length)+
+  ' notas informativas · '+(bulletin.observados||[]).length+
+  ' velocidades en revisión · documento completo: '+(bulletin.documentoCompleto===true?'declarado completo':'NO, solo secciones extraídas')+'.':
   'No consta boletín importado correspondiente a esta auditoría. No se asume vigencia de documentos anteriores.';
  root.appendChild(create('h4','Boletín y precauciones documentadas'));root.appendChild(bstat);
  const regs=bulletin&&Array.isArray(bulletin.registros)?bulletin.registros:[];
- table(root,'Velocidades y PAN extraídos del boletín',['Tipo','Vía','PK desde','PK hasta','Velocidad','Motivo'],
-  regs.map(x=>[x.tipo||'Por clasificar',x.via||'Sin confirmar',x.inicio||'—',x.fin||'—',
-    Number.isFinite(Number(x.velocidad))&&Number(x.velocidad)>0?x.velocidad+' km/h':'No corresponde',x.motivo||'Sin motivo']));
+ table(root,'Precauciones de velocidad extraídas del boletín',['Vía','PK desde','PK hasta','Límite','Motivo'],
+  regs.filter(x=>x.tipo==='precaucion_velocidad').map(x=>[x.via||'Sin confirmar',x.inicio||'—',x.fin||'—',
+    Number.isFinite(Number(x.velocidad))&&Number(x.velocidad)>0?x.velocidad+' km/h':'Sin validar',x.motivo||'Sin motivo']));
+ const info=Array.isArray(bulletin?.informativos)?bulletin.informativos:regs.filter(x=>x.tipo!=='precaucion_velocidad');
+ table(root,'Anexo documental: PAN, bocina y otras indicaciones (sin efecto GPS)',['Tipo','Vía','PK','Texto transcripto'],
+  info.map(x=>[x.tipo==='clausura_pan'?'PAN clausurado':x.tipo==='aviso_bocina'?'Aviso de bocina':'Otra indicación',
+    x.via||'No indicada',(x.inicio||'—')+' → '+(x.fin||'—'),x.motivo||'Texto no reconocido']));
+ const transcripcion=String(bulletin?.transcripcionComplementaria||'').trim();
+ if(transcripcion){root.appendChild(create('h4','Transcripción complementaria del boletín · solo documental'));
+  root.appendChild(create('p',transcripcion));}
  const observed=bulletin&&Array.isArray(bulletin.observados)?bulletin.observados:[];
  if(observed.length)root.appendChild(create('p','Registros observados no habilitados automáticamente: '+observed.length+'. Revisar el PDF original antes de dictaminar.'));
  root.appendChild(create('h4','Trabajos de 24 horas · transcripción manual'));
