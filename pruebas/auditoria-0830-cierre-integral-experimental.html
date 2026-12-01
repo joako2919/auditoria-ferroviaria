@@ -6371,4 +6371,190 @@ window.AuditoriaDashboard0836={snapshot,render,build};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
 })();
 </script>
+
+<style id="anexoDocumental0837Css">
+#anexoBoletines0837{margin:12px 0;padding:12px;background:#f6fafc;border:1px solid #b8cdd9;border-radius:12px;color:#173445}
+#anexoBoletines0837 h3{font-size:17px;margin:0 0 7px}#anexoBoletines0837 p{font-size:12px;line-height:1.5}
+#anexoBoletines0837 label{display:block;font-weight:650;font-size:13px;margin-top:10px}
+#anexoBoletines0837 textarea{width:100%;box-sizing:border-box;min-height:70px;padding:9px;font-size:14px;line-height:1.4;border:1px solid #9bb5c4;border-radius:8px}
+#anexoBoletines0837 button{margin-top:10px;min-height:43px;background:#086784;color:#fff;border-radius:9px}
+#informeAnexo0837{padding:12px;color:#1e293b;background:#fff}
+#informeAnexo0837 h3{font-size:17px;margin:12px 0 8px}
+#informeAnexo0837 h4{font-size:14px;margin:11px 0 6px}
+#informeAnexo0837 p{font-size:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+#informeAnexo0837 table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:10px}
+#informeAnexo0837 th,#informeAnexo0837 td{padding:5px;border-bottom:1px solid #ccd5df;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+@media print{#anexoBoletines0837{display:none!important}#informeAnexo0837{padding:0!important}#informeAnexo0837 tr{break-inside:avoid}#informeAnexo0837 h4{break-after:avoid}#informeAnexo0837 p{font-size:9pt}#informeAnexo0837 table{font-size:8pt}}
+</style>
+<script id="informeAnexoBoletines0837Js">
+(function(){
+'use strict';
+/* Anexo 0.8.3: no modifica bases importadas, H21, GPS, ni reglas de alertas.
+   El inspector agrega transcripción manual, no certificación automática del PDF. */
+const K='audit_bn_0837_anexos_boletines';
+const $=id=>document.getElementById(id);
+const audit=()=>window.AuditoriaGPS0728?.getActive?.()||null;
+const read=(key,fallback)=>{try{const a=JSON.parse(localStorage.getItem(key)||'null');return a===null?fallback:a}catch(_){return fallback}};
+const dateAR=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d||''));return m?m[3]+'/'+m[2]+'/'+m[1]:null};
+const fmt=t=>Number.isFinite(Number(t))&&t!==null?new Date(Number(t)).toLocaleString('es-AR'):'Sin hora';
+const mmss=s=>Number.isFinite(Number(s))&&s!==null?Math.floor(Math.max(0,Number(s))/60)+':'+String(Math.round(Math.max(0,Number(s)))%60).padStart(2,'0'):'—';
+function source(a){
+ const target=dateAR(a?.fecha);
+ if(!a?.id||!target)return null;
+ const list=read('audit_bn_bulletins_079',[]);
+ if(!Array.isArray(list))return null;
+ return list.filter(b=>b&&String(b.fecha||'').trim()===target)
+  .sort((x,y)=>String(x.importado||'').localeCompare(String(y.importado||''))).at(-1)||null;
+}
+function extra(b){
+ if(!b?.id)return null;
+ const rows=read(K,{});
+ return rows&&typeof rows==='object'&&!Array.isArray(rows)?rows[b.id]||null:null;
+}
+function create(tag,txt){
+ const el=document.createElement(tag);
+ if(txt!==undefined)el.textContent=String(txt);
+ return el;
+}
+function field(parent,id,title){
+ const lab=create('label',title),value=create('textarea');
+ value.id=id;value.maxLength=4500;value.placeholder='Transcribir fielmente del documento y cotejar manualmente';
+ lab.appendChild(value);parent.appendChild(lab);return value;
+}
+let editorId='',lastDigest='';
+function mountEditor(){
+ if($('anexoBoletines0837'))return;
+ const host=$('bases0722');if(!host)return;
+ const container=create('section');container.id='anexoBoletines0837';
+ container.appendChild(create('h3','Boletines · trabajos y disposiciones'));
+ const message=create('p','Seleccione un servicio y su boletín correspondiente.');message.id='anexoEstado0837';container.appendChild(message);
+ const help=create('p','El importador conserva precauciones y avisos PAN. Trabajos de 24 horas e indicaciones de Transporte deben transcribirse y cotejarse contra el PDF original; el texto no activa límites ni alertas.');
+ container.appendChild(help);
+ field(container,'anexoTrabajo0837','Trabajos de 24 horas (texto documental y PK, si consta)');
+ field(container,'anexoTransporte0837','Indicaciones o disposiciones de Transporte (fecha, alcance, autoridad)');
+ field(container,'anexoOtro0837','Otras indicaciones, excepciones o aclaraciones del boletín');
+ const button=create('button','Guardar anexo documental del boletín');button.id='anexoGuardar0837';button.type='button';
+ const feedback=create('p','');feedback.id='anexoGuardado0837';feedback.setAttribute('role','status');
+ container.append(button,feedback);host.appendChild(container);
+ button.addEventListener('click',()=>{
+  const a=audit(),b=source(a);
+  if(!b?.id||a?.state!=='en_curso'){feedback.textContent='No guardado: se requiere auditoría en curso y boletín de la misma fecha.';return;}
+  const value={boletinId:b.id,boletinFecha:b.fecha,archivo:b.archivo||'',guardado:new Date().toISOString(),fuente:'transcripcion_manual_sin_validacion_automatica',
+    trabajos:$('anexoTrabajo0837').value.trim().slice(0,4500),
+    transporte:$('anexoTransporte0837').value.trim().slice(0,4500),
+    otros:$('anexoOtro0837').value.trim().slice(0,4500)};
+  const all=read(K,{});if(!all||typeof all!=='object'||Array.isArray(all)){feedback.textContent='Error de formato del historial. No se sobrescribió.';return;}
+  try{
+   const raw=JSON.stringify({...all,[b.id]:value});
+   localStorage.setItem(K,raw);
+   if(localStorage.getItem(K)!==raw)throw Error('No coincide el dato almacenado');
+   feedback.textContent='Anexo guardado en este dispositivo y vinculado al boletín '+b.fecha+'. Conservá respaldo JSON privado.';
+   renderReport(true);
+  }catch(err){feedback.textContent='No se guardó: '+err.message}
+ });
+}
+function updateEditor(){
+ const a=audit(),b=source(a),id=b?.id||'';
+ const message=$('anexoEstado0837'),button=$('anexoGuardar0837');
+ if(!message||!button)return;
+ message.textContent=id?'Servicio '+a.tren+' · '+a.fecha+' · boletín '+b.fecha+' · '+(b.archivo||'archivo no informado')+' · '+(Array.isArray(b.registros)?b.registros.length:0)+' registros importados.':
+  'Sin boletín guardado para la fecha de esta auditoría. No se utilizará un boletín de otro día.';
+ button.disabled=!id||a.state!=='en_curso';
+ if(editorId===id)return;editorId=id;
+ const e=extra(b)||{};
+ $('anexoTrabajo0837').value=e.trabajos||'';
+ $('anexoTransporte0837').value=e.transporte||'';
+ $('anexoOtro0837').value=e.otros||'';
+ const feedback=$('anexoGuardado0837');
+ feedback.textContent=e.guardado?'Última transcripción local: '+e.guardado+'. Aún requiere cotejo documental.':'Sin anexo complementario transcripto.';
+}
+function table(parent,title,heads,rows){
+ parent.appendChild(create('h4',title));
+ if(!rows.length){parent.appendChild(create('p','Sin registros documentados en esta auditoría.'));return;}
+ const t=create('table'),thead=create('thead'),hr=create('tr');
+ for(const x of heads){const th=create('th',x);hr.appendChild(th);}
+ thead.appendChild(hr);t.appendChild(thead);
+ const body=create('tbody');
+ for(const row of rows){const tr=create('tr');for(const x of row){const td=create('td',x??'—');tr.appendChild(td);}body.appendChild(tr);}
+ t.appendChild(body);parent.appendChild(t);
+}
+function renderReport(force=false){
+ const a=audit(),host=$('printReport0720');
+ if(!host)return;
+ const old=$('informeAnexo0837');
+ if(!a?.id){old?.remove();lastDigest='';return;}
+ const bulletin=source(a),note=extra(bulletin);
+ const records=(typeof records076!=='undefined'&&Array.isArray(records076)?records076:[]).filter(x=>x&&x.auditId===a.id);
+ const events=(typeof state!=='undefined'&&Array.isArray(state.events)?state.events:[]).filter(x=>x&&x.auditId===a.id);
+ const mov=records.filter(x=>x.kind==='movimiento076').slice().sort((x,y)=>(x.time||0)-(y.time||0));
+ const cartel=records.filter(x=>x.kind==='cartel076');
+ const novedades=events.filter(x=>x.kind==='novedad');
+ const detenciones=events.filter(x=>x.kind==='detencion');
+ const samples=read('auditoria_bn_0732_speed_history_'+a.id,[]);
+ const gps=(Array.isArray(samples)?samples:[]).filter(x=>x&&Number.isFinite(x.t)).slice().sort((x,y)=>x.t-y.t);
+ const key=JSON.stringify([a.id,mov.length,cartel.length,novedades.length,detenciones.length,gps.length,
+  bulletin?.id,note?.guardado,a.modo50_0831?.cambios?.length||0]);
+ if(!force&&key===lastDigest&&old)return;
+ lastDigest=key;
+ const root=create('section');root.id='informeAnexo0837';
+ root.appendChild(create('h3','Detalle complementario A4 · servicio '+(a.tren||'—')+' · '+a.fecha));
+ root.appendChild(create('p','Datos de la auditoría '+a.id+'. Los registros GPS y boletines importados no equivalen a verificación física ni a certificación de seguridad.'));
+ const arrivals=new Map(),stays=[];
+ for(const m of mov){
+  const station=String(m.station||'').trim();
+  if(!station)continue;
+  if(m.move==='llegada'){arrivals.set(station,m);continue;}
+  if(m.move==='partida'&&arrivals.has(station)){
+   const first=arrivals.get(station),seconds=(Number(m.time)-Number(first.time))/1000;
+   if(Number.isFinite(seconds)&&seconds>=0&&seconds<=7200)stays.push([station,fmt(first.time),fmt(m.time),mmss(seconds)]);
+   arrivals.delete(station);
+  }
+ }
+ table(root,'Permanencias en estaciones (arribo–partida)',['Estación','Arribo','Partida','Permanencia'],stays);
+ table(root,'Detenciones durante el recorrido',['Inicio','Fin','Duración','Ubicación / observación'],
+   detenciones.map(e=>[fmt(e.start??e.time),fmt(e.end),mmss(e.duration),
+     [e.place,e.reason,e.type].filter(Boolean).join(' · ')||'Sin observación']));
+ table(root,'Novedades de la auditoría',['Fecha y hora','PK / ubicación','Descripción','Origen'],
+   novedades.map(e=>[fmt(e.time),e.place||'Sin ubicación',e.reason||'Sin descripción',e.source||'Inspector']));
+ const stages=['aviso','inicio','fin'].map(stage=>{
+  const selected=cartel.filter(x=>String(x.sign||'').toLowerCase().includes(stage));
+  const counts={correcto:0,anomalia:0,faltante:0,no_observado:0,no_controlado:0,otro:0};
+  for(const x of selected){const k=String(x.result||'');if(k==='correcto'||k==='visto')counts.correcto++;else if(Object.prototype.hasOwnProperty.call(counts,k))counts[k]++;else counts.otro++;}
+  return [stage.toUpperCase(),selected.length,counts.correcto,counts.anomalia,counts.faltante,counts.no_observado,counts.no_controlado,counts.otro];
+ });
+ table(root,'Carteles por etapa, sin equiparar falta con ausencia de observación',
+  ['Etapa','Registrados','Correctos','Anomalía','Faltante declarado','No observado','No controlado','Otro'],stages);
+ const gaps=[];
+ for(let i=1;i<gps.length;i++){const delta=gps[i].t-gps[i-1].t;if(delta>20000)gaps.push([fmt(gps[i-1].t),fmt(gps[i].t),mmss(delta/1000),'Sin reconstrucción de recorrido']);}
+ table(root,'Interrupciones entre lecturas GPS (>20 s)',['Última lectura','Siguiente','Intervalo','Criterio'],gaps);
+ const bstat=create('p');
+ bstat.textContent=bulletin?'Boletín de la misma fecha: '+bulletin.fecha+' · '+(bulletin.archivo||'archivo no indicado')+
+  ' · '+(bulletin.registros||[]).length+' registros extraídos · '+(bulletin.observados||[]).length+
+  ' observados · documento completo: '+(bulletin.documentoCompleto===true?'declarado completo':'NO, solo secciones extraídas')+'.':
+  'No consta boletín importado correspondiente a esta auditoría. No se asume vigencia de documentos anteriores.';
+ root.appendChild(create('h4','Boletín y precauciones documentadas'));root.appendChild(bstat);
+ const regs=bulletin&&Array.isArray(bulletin.registros)?bulletin.registros:[];
+ table(root,'Velocidades y PAN extraídos del boletín',['Tipo','Vía','PK desde','PK hasta','Velocidad','Motivo'],
+  regs.map(x=>[x.tipo||'Por clasificar',x.via||'Sin confirmar',x.inicio||'—',x.fin||'—',
+    Number.isFinite(Number(x.velocidad))&&Number(x.velocidad)>0?x.velocidad+' km/h':'No corresponde',x.motivo||'Sin motivo']));
+ const observed=bulletin&&Array.isArray(bulletin.observados)?bulletin.observados:[];
+ if(observed.length)root.appendChild(create('p','Registros observados no habilitados automáticamente: '+observed.length+'. Revisar el PDF original antes de dictaminar.'));
+ root.appendChild(create('h4','Trabajos de 24 horas · transcripción manual'));
+ root.appendChild(create('p',note?.trabajos||'Sin información complementaria transcripta; no implica ausencia de trabajos.'));
+ root.appendChild(create('h4','Disposiciones / indicaciones de Transporte · transcripción manual'));
+ root.appendChild(create('p',note?.transporte||'Sin información complementaria transcripta; no implica ausencia de disposiciones.'));
+ root.appendChild(create('h4','Otras indicaciones del boletín'));
+ root.appendChild(create('p',note?.otros||'Sin información complementaria transcripta.'));
+ root.appendChild(create('p','Referencia: '+(note?.guardado||'sin anotación guardada')+
+  '. Transcripciones locales no certificadas: conservar archivo oficial, comprobar vigencia, vía, PK y alcance. El informe no sustituye RITO, H21 ni órdenes operativas.'));
+ if(old)old.replaceWith(root);else host.insertBefore(root,host.querySelector('.buttons')||null);
+}
+function boot(){
+ mountEditor();updateEditor();renderReport(true);
+ setInterval(()=>{mountEditor();updateEditor();renderReport();},4000);
+ window.addEventListener('beforeprint',()=>renderReport(true));
+ window.AuditoriaAnexo0837={source,extra,renderReport,updateEditor};
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
+})();</script>
 </body></html>
