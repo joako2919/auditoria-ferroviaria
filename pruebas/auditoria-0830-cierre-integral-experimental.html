@@ -2397,60 +2397,138 @@ let last=0,manual=null,stopped=null,audio=false;
 const seen=new Set(),streak={};
 let speedSeries0732=[],seriesAudit0732='';
 let streakModo50_0831=0,lastAlertModo50_0831=0,lastAuditModo50_0831='';
+// 0.8.3: grafico por tramos de evidencia, NO calificador de infracciones.
+function claseVel0835(v,limitValue,confianza){
+ if(!Number.isFinite(v)||!confianza||!Number.isFinite(limitValue))return 'sin_cotejo';
+ return v<=limitValue?'dentro':v<=limitValue+5?'revisar':'superacion_posible';
+}
+function resumenVel0835(rows){
+ const data=Array.isArray(rows)?rows:[];
+ const out={total:data.length,dentro:0,revisar:0,superacion_posible:0,sin_cotejo:0,cortes:0,modo50:0};
+ for(let i=0;i<data.length;i++){
+  const r=data[i],k=['dentro','revisar','superacion_posible'].includes(r?.estado)?r.estado:'sin_cotejo';
+  out[k]++;
+  if(r?.modo50===true)out.modo50++;
+  if(i>0&&Number.isFinite(r?.t)&&Number.isFinite(data[i-1]?.t)&&r.t-data[i-1].t>20000)out.cortes++;
+ }
+ return out;
+}
+function dibujarVel0835(rows){
+ const svg=q('speedChart0732'),report=q('velResumen0835');
+ if(!svg)return;
+ const all=Array.isArray(rows)?rows:[],points=all.slice(-90);
+ const summary=resumenVel0835(all);
+ if(report)report.textContent='Lecturas: '+summary.total+' · Dentro de referencia: '+summary.dentro+
+  ' · Revisar: '+summary.revisar+' · Posibles superaciones: '+summary.superacion_posible+
+  ' · Sin cotejo confiable: '+summary.sin_cotejo+' · Cortes GPS >20 s: '+summary.cortes+
+  ' · Modo 50 km/h: '+summary.modo50+'. Referencias orientativas; no acreditan infracciones ni cumplimiento.';
+ if(!points.length){svg.replaceChildren();return;}
+ const values=points.flatMap(p=>[p.v,p.l,p.lp,p.lc,p.le]).filter(v=>Number.isFinite(v)&&v>=0);
+ const max=Math.max(40,Math.ceil(Math.max(...values,40)*1.12/20)*20);
+ const X=i=>44+i/Math.max(1,points.length-1)*590;
+ const Y=v=>165-v/max*135;
+ const palette={dentro:'#168044',revisar:'#e68a12',superacion_posible:'#c72c35',sin_cotejo:'#0b8196'};
+ const valid=p=>Number.isFinite(p?.t)&&Number.isFinite(p?.v)&&p.v>=0;
+ const connected=(a,b)=>valid(a)&&valid(b)&&b.t>a.t&&b.t-a.t<=20000&&
+   a.modo50===b.modo50&&
+   Number.isFinite(a.pkMeters)&&Number.isFinite(b.pkMeters)?Math.abs(b.pkMeters-a.pkMeters)<=300:
+   valid(a)&&valid(b)&&b.t>a.t&&b.t-a.t<=20000&&a.modo50===b.modo50;
+ const line=(a,b,color,w=2.7,dashed='')=>'<line x1="'+X(a).toFixed(1)+'" y1="'+Y(points[a].v).toFixed(1)+
+   '" x2="'+X(b).toFixed(1)+'" y2="'+Y(points[b].v).toFixed(1)+
+   '" stroke="'+color+'" stroke-width="'+w+'" stroke-linecap="round"'+(dashed?' stroke-dasharray="'+dashed+'"':'')+'/>';
+ const graphLines=[];
+ for(let i=1;i<points.length;i++){
+  if(connected(points[i-1],points[i])){
+   const c=palette[points[i].estado]||palette.sin_cotejo;
+   graphLines.push(line(i-1,i,c,3.1));
+  }
+ }
+ const reference=(prop,color,dash)=>{
+  let out='';
+  for(let i=1;i<points.length;i++){
+   const a=points[i-1],b=points[i],v1=a?.[prop],v2=b?.[prop];
+   if(Number.isFinite(v1)&&Number.isFinite(v2)&&connected(a,b)){
+    out+='<line x1="'+X(i-1).toFixed(1)+'" y1="'+Y(v1).toFixed(1)+'" x2="'+X(i).toFixed(1)+'" y2="'+Y(v2).toFixed(1)+'" stroke="'+color+'" stroke-width="2" stroke-dasharray="'+dash+'"/>';
+   }
+  }
+  return out;
+ };
+ const grid=[0,.25,.5,.75,1].map(f=>{
+  const km=Math.round(max*f);
+  return '<line x1="44" x2="637" y1="'+Y(km)+'" y2="'+Y(km)+'" stroke="#e2e8f0"/>'+
+   '<text x="6" y="'+(Y(km)+4)+'" font-size="11" fill="#334155">'+km+'</text>';
+ }).join('');
+ const dots=points.map((p,i)=>!valid(p)?'':('<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(p.v).toFixed(1)+
+  '" r="2.4" fill="'+(palette[p.estado]||palette.sin_cotejo)+'"><title>'+
+  p.v.toFixed(1)+' km/h GPS; referencia '+(Number.isFinite(p.le)?p.le+' km/h':'no cotejable')+
+  '; estado '+(p.estado||'sin_cotejo')+'</title></circle>')).join('');
+ const formatTime=t=>new Date(t).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});
+ const start=Number.isFinite(points[0].t)?formatTime(points[0].t):'—';
+ const end=Number.isFinite(points.at(-1).t)?formatTime(points.at(-1).t):'—';
+ // SVG usa puntos GPS, no une lecturas sin evidencia ni presenta tramos sin PK como certificados.
+ svg.setAttribute('viewBox','0 0 680 230');
+ svg.innerHTML='<rect width="680" height="230" fill="white"/>'+grid+
+ reference('l','#111827','7 5')+reference('lp','#80613d','5 4')+
+ reference('lc','#7e22ce','8 5')+reference('le','#64748b','3 3')+
+ graphLines.join('')+dots+
+ '<text x="6" y="14" font-size="11" fill="#475569">km/h GPS · referencias documentales, NO certificación</text>'+
+ '<text x="46" y="186" font-size="11" fill="#168044">● dentro</text>'+
+ '<text x="138" y="186" font-size="11" fill="#e68a12">● revisar</text>'+
+ '<text x="234" y="186" font-size="11" fill="#c72c35">● posible exceso</text>'+
+ '<text x="373" y="186" font-size="11" fill="#0b8196">● sin cotejo</text>'+
+ '<text x="46" y="202" font-size="10" fill="#111827">- - H21</text>'+
+ '<text x="114" y="202" font-size="10" fill="#80613d">- - Boletín</text>'+
+ '<text x="208" y="202" font-size="10" fill="#7e22ce">- - 50 km/h</text>'+
+ '<text x="307" y="202" font-size="10" fill="#64748b">- - Límite efectivo estimado</text>'+
+ '<text x="468" y="218" font-size="10" fill="#475569">'+start+' a '+end+'</text>';
+}
 function speedGraph0732(a,p,pos,fixed,speed){
  const modo50=!!a?.modo50_0831?.active;
- if(!a||!p||!Number.isFinite(speed)||(!pos&&!modo50))return;
+ if(!a||!p||!Number.isFinite(speed)||(!pos&&!modo50)||!Number.isFinite(p.time))return;
  const store='auditoria_bn_0732_speed_history_'+a.id;
  if(seriesAudit0732!==a.id){
   seriesAudit0732=a.id;
   try{const data=JSON.parse(localStorage.getItem(store)||'[]');speedSeries0732=Array.isArray(data)?data:[]}catch(_){speedSeries0732=[]}
  }
  const previous=speedSeries0732.at(-1);
+ if(previous&&p.time<=previous.t)return;
  if(previous&&p.time-previous.t<4000)return;
- const bulletinChecked=cotejoValido0830();
+ // Una clasificación coloreada requiere GPS + PK confiable, sentido y fuente documental.
+ const gpsOK=Number.isFinite(p.accuracy)&&p.accuracy<=25;
+ const pkOK=!!pos&&pos.kind!=='PK MANUAL'&&Number.isFinite(pos.pk)&&
+    Number.isFinite(pos.accuracy)&&pos.accuracy<=100;
+ const dir=direction();
+ const base=pkOK&&dir?limit(pos.pk):null;
+ const permanent=base&&Number(base.max_pasajeros_kmh)>0?Number(base.max_pasajeros_kmh):null;
  let temporary=null;
- if(bulletinChecked&&pos&&pos.kind!=='PK MANUAL'&&Number.isFinite(pos.pk)&&Number.isFinite(pos.accuracy)&&Number.isFinite(p.accuracy)){
+ if(gpsOK&&pkOK&&dir&&cotejoValido0830()){
   try{
-   const candidates=provisional().filter(r=>r.origenBoletin===true&&matchway(r.via||r.sentido||r.direccion)===direction()&&Number(r.velocidad)>0).filter(r=>{
-    const ini=pkm(r.inicio||r.pk),fin=pkm(r.fin);
-    return Number.isFinite(ini)&&Number.isFinite(fin)&&pos.pk>=Math.min(ini,fin)&&pos.pk<=Math.max(ini,fin);
-   });
-   if(candidates.length)temporary=Math.min(...candidates.map(r=>Number(r.velocidad)));
+   const valid=provisional().filter(r=>r.origenBoletin===true&&
+      matchway(r.via||r.sentido||r.direccion)===dir&&Number(r.velocidad)>0).filter(r=>{
+        const start=pkm(r.inicio||r.pk),end=pkm(r.fin);
+        return Number.isFinite(start)&&Number.isFinite(end)&&
+          pos.pk>=Math.min(start,end)&&pos.pk<=Math.max(start,end);
+      });
+   if(valid.length)temporary=Math.min(...valid.map(r=>Number(r.velocidad)));
   }catch(_){temporary=null}
  }
- speedSeries0732.push({t:p.time,v:Math.round(speed*10)/10,l:modo50?null:(fixed?fixed.max_pasajeros_kmh:null),lc:modo50?50:null,lp:temporary,modo50,pk:pkt(pos?.pk),gpsAccuracy:Math.round(p.accuracy),pkAccuracy:Number.isFinite(pos?.accuracy)?Math.round(pos.accuracy):null,rule:modo50?'MODO-50':fixed?.id||''});
+ const refs=[];
+ if(modo50)refs.push(50);
+ if(gpsOK&&pkOK&&Number.isFinite(permanent))refs.push(permanent);
+ if(gpsOK&&pkOK&&Number.isFinite(temporary))refs.push(temporary);
+ const effective=gpsOK&&refs.length?Math.min(...refs):null;
+ const estado=claseVel0835(speed,effective,gpsOK);
+ const record={t:p.time,v:Math.round(speed*10)/10,l:!modo50&&gpsOK&&pkOK?permanent:null,
+  lc:modo50?50:null,lp:temporary,le:effective,modo50,
+  estado,pk:pkt(pos?.pk),pkMeters:pkOK?Math.round(pos.pk):null,
+  gpsAccuracy:Math.round(p.accuracy),pkAccuracy:pkOK?Math.round(pos.accuracy):null,
+  rule:modo50?'MODO-50':base?.id||''};
+ speedSeries0732.push(record);
  if(speedSeries0732.length>1300)speedSeries0732.splice(0,speedSeries0732.length-1300);
  try{localStorage.setItem(store,JSON.stringify(speedSeries0732))}catch(_){}
- const points=speedSeries0732.slice(-90),svg=q('speedChart0732');
- if(!svg||!points.length)return;
- const max=Math.ceil(Math.max(40,...points.map(x=>Math.max(x.v||0,x.l||0,x.lp||0,x.lc||0)))*1.12/20)*20;
- const X=i=>44+i/Math.max(1,points.length-1)*590;
- const Y=v=>165-v/max*137;
- const poly=(field,color,dash,width)=>{
-  const parts=[];let segment=[];
-  const flush=()=>{if(segment.length>1)parts.push(segment.join(' '));segment=[]};
-  points.forEach((d,i)=>{
-   const v=Number(d[field]),prev=points[i-1];
-   if(d[field]===null||d[field]===undefined||!Number.isFinite(v)||(i>0&&d.t-prev.t>20000)){flush();if(d[field]===null||d[field]===undefined||!Number.isFinite(v))return}
-   segment.push(X(i).toFixed(1)+','+Y(v).toFixed(1));
-  });
-  flush();
-  return parts.map(p=>'<polyline fill="none" stroke="'+color+'" stroke-width="'+width+'" '+(dash?'stroke-dasharray="'+dash+'" ':'')+'points="'+p+'"/>').join('');
- };
- const grid=[0,.25,.5,.75,1].map(f=>{
-  const km=Math.round(max*f);
-  return '<line x1="44" x2="637" y1="'+Y(km)+'" y2="'+Y(km)+'" stroke="#e2e8f0"/><text x="7" y="'+(Y(km)+4)+'" font-size="11" fill="#334155">'+km+'</text>';
- }).join('');
- const start=new Date(points[0].t).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});
- const finish=new Date(points[points.length-1].t).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});
- const hasProv=points.some(x=>Number.isFinite(x.lp));
- svg.innerHTML='<rect width="680" height="200" fill="white"/>'+grid+
- poly('v','#087f91','',2.7)+poly('l','#111827','7 5',2.2)+poly('lp','#80613d','5 4',2.4)+poly('lc','#7e22ce','8 5',2.6)+
- '<text x="46" y="184" font-size="12" fill="#0e7490">GPS</text><text x="112" y="184" font-size="12" fill="#111827">- - H21</text>'+
- '<text x="207" y="184" font-size="12" fill="#80613d">- - Provisoria '+(hasProv?'cotejada':'sin referencia validada')+'</text>'+
- '<text x="470" y="184" font-size="11" fill="#7e22ce">'+(points.some(x=>x.lc===50)?'— 50 km/h · ':'')+start+' a '+finish+'</text>'+
- '<text x="4" y="15" font-size="11" fill="#475569">km/h</text>';
+ dibujarVel0835(speedSeries0732);
 }
+window.AuditoriaVelocidades0835={classify:claseVel0835,snapshot:resumenVel0835,draw:dibujarVel0835};
 const active=()=>window.AuditoriaGPS0728?.getActive?.();
 const places=()=>window.AuditoriaGPS0728?.stations||[];
 function distance(a,b){
