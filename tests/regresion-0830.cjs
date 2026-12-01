@@ -295,6 +295,21 @@ async function main(){
   check('Informe registra cartel, velocidad y modo excepcional',reportTest.visible.includes('Observado personalmente')&&reportTest.visible.includes('53.0 km/h')&&reportTest.visible.includes('posibles superaciones'));
   check('Informe evita registros de otra auditoria',!reportTest.generated.includes('OTRA AUDITORÍA')&&!reportTest.generated.includes('22/000'));
 
+
+  // 0.8.3 - reemplazo de boletín mismo día: identidad de PDF en carteles.
+  // No supone que "PDF fecha + PK + velocidad" equivalga al mismo documento.
+  const documentSign=await page.evaluate(()=>{
+    const api=window.AuditoriaCarteles0776;
+    const a={id:'SIM-0833-PDF',direction:'asc',tren:'3101',fecha:'2026-12-01',state:'en_curso'};
+    const r1={_fuente:'PDF 01/12/2026',_documentoId:'ORIGINAL-01',inicio:'11/000',fin:'12/000',velocidad:40,via:'ascendente'};
+    const r2={...r1,_documentoId:'CORREGIDO-02'};
+    const avisos=api.key(a,r1,'aviso')!==api.key(a,r2,'aviso');
+    const etapas=api.key(a,r1,'aviso')!==api.key(a,r1,'inicio')&&api.key(a,r1,'inicio')!==api.key(a,r1,'fin');
+    return {avisos,etapas};
+  });
+  check('Carteles: boletines rectificados misma fecha tienen identidad independiente',documentSign.avisos);
+  check('Carteles: aviso, inicio y fin mantienen identificadores distintos',documentSign.etapas);
+
   check('Sin excepciones JavaScript en navegador',errors.length===0);
   if(errors.length)console.error('PAGE ERRORS',errors.slice(0,5));
   await page.close();
