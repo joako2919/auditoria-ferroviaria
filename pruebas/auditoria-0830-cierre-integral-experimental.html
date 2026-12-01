@@ -2423,8 +2423,19 @@ function dibujarVel0835(rows){
  if(report)report.textContent='Lecturas: '+summary.total+' · Dentro de referencia: '+summary.dentro+
   ' · Revisar: '+summary.revisar+' · Posibles superaciones: '+summary.superacion_posible+
   ' · Sin cotejo confiable: '+summary.sin_cotejo+' · Cortes GPS >20 s: '+summary.cortes+
-  ' · Modo 50 km/h: '+summary.modo50+'. Referencias orientativas; no acreditan infracciones ni cumplimiento.';
- if(!points.length){svg.replaceChildren();return;}
+  ' · Modo 50 km/h: '+summary.modo50+'. Techo naranja punteado: solo muestras con modo activado por orden de Transporte; tramos PK pendientes de tabla oficial. No acredita infracciones ni cumplimiento.';
+ if(!points.length){
+  // La orden manual puede estar activa antes de recibir el primer dato GPS.
+  // Mostrar una referencia sin inventar muestras, tiempos ni PK.
+  const current=window.AuditoriaGPS0728?.getActive?.(),pending=!!current?.modo50_0831?.active;
+  svg.setAttribute('viewBox','0 0 680 230');
+  svg.innerHTML=pending?
+    '<rect width="680" height="230" fill="white"/><line x1="80" x2="595" y1="93" y2="93" stroke="#d97706" stroke-width="4" stroke-dasharray="10 6"/>'+
+    '<text x="100" y="80" font-size="17" fill="#b45309">50 km/h · orden de Transporte activada</text>'+
+    '<text x="85" y="142" font-size="13" fill="#475569">Sin lecturas GPS todavía. Trazo ilustrativo, sin eje temporal ni PK.</text>':
+    '';
+  return;
+ }
  const values=points.flatMap(p=>[p.v,p.l,p.lp,p.lc,p.le]).filter(v=>Number.isFinite(v)&&v>=0);
  const max=Math.max(40,Math.ceil(Math.max(...values,40)*1.12/20)*20);
  const X=i=>44+i/Math.max(1,points.length-1)*590;
@@ -2473,7 +2484,7 @@ function dibujarVel0835(rows){
  svg.setAttribute('viewBox','0 0 680 230');
  svg.innerHTML='<rect width="680" height="230" fill="white"/>'+grid+
  reference('l','#111827','7 5')+reference('lp','#80613d','5 4')+
- reference('lc','#7e22ce','8 5')+reference('le','#64748b','3 3')+
+ reference('lc','#d97706','10 6')+reference('le','#64748b','3 3')+
  graphLines.join('')+dots+
  '<text x="6" y="14" font-size="11" fill="#475569">km/h GPS · referencias documentales, NO certificación</text>'+
  '<text x="46" y="186" font-size="11" fill="#168044">● dentro</text>'+
@@ -2482,7 +2493,7 @@ function dibujarVel0835(rows){
  '<text x="373" y="186" font-size="11" fill="#0b8196">● sin cotejo</text>'+
  '<text x="46" y="202" font-size="10" fill="#111827">- - H21</text>'+
  '<text x="114" y="202" font-size="10" fill="#80613d">- - Boletín</text>'+
- '<text x="208" y="202" font-size="10" fill="#7e22ce">- - 50 km/h</text>'+
+ '<text x="208" y="202" font-size="10" fill="#d97706">- - 50 km/h (orden)</text>'+
  '<text x="307" y="202" font-size="10" fill="#64748b">- - Límite efectivo estimado</text>'+
  '<text x="468" y="218" font-size="10" fill="#475569">'+start+' a '+end+'</text>';
 }
@@ -4491,10 +4502,21 @@ function plotSpeed(){
   }
  }catch(_){/* Se conserva gráfico sin superposición si falla consulta del boletín. */}
 
- if(!data.length){svg.innerHTML='<text x="40" y="110" font-size="19">Sin lecturas GPS de velocidad para este servicio.</text>';meta.textContent='No se reconstruyeron puntos faltantes.';return;}
+ if(!data.length){
+  const active50=a?.modo50_0831?.active===true;
+  svg.setAttribute('viewBox','0 0 1050 420');
+  svg.innerHTML=active50?
+   '<rect width="1050" height="420" fill="white"/>'+
+   '<line x1="130" x2="890" y1="175" y2="175" stroke="#d97706" stroke-width="5" stroke-dasharray="12 7"/>'+
+   '<text x="140" y="148" font-size="24" font-weight="700" fill="#b45309">50 km/h · orden excepcional activada</text>'+
+   '<text x="140" y="218" font-size="19" fill="#475569">Sin muestras GPS. Referencia ilustrativa, no representa PK ni horarios.</text>':
+   '<text x="40" y="110" font-size="19">Sin lecturas GPS de velocidad para este servicio.</text>';
+  meta.textContent=active50?'Orden manual de 50 km/h activa, sin muestras GPS del servicio. Tramos PK pendientes de tabla oficial.':'No se reconstruyeron puntos faltantes.';
+  return;
+ }
  const W=1050,H=420,L=70,R=24,T=65,B=48,t0=data[0].t,t1=Math.max(data[data.length-1].t,t0+60000);
  const exists=v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v));
- const top=Math.max(40,Math.ceil(Math.max(...data.map(d=>Math.max(d.v,exists(d.l)?Number(d.l):0,exists(d.lp)?Number(d.lp):0)))/20)*20);
+ const top=Math.max(60,Math.ceil(Math.max(...data.map(d=>Math.max(d.v,exists(d.l)?Number(d.l):0,exists(d.lp)?Number(d.lp):0,exists(d.lc)?Number(d.lc):0)))/20)*20);
  const x=t=>L+(t-t0)/(t1-t0)*(W-L-R),y=v=>H-B-v/top*(H-T-B),p=n=>Number(n).toFixed(1);
  let result='<rect width="'+W+'" height="'+H+'" fill="white"/>';
  for(let i=0;i<=5;i++){const z=top*i/5;result+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+p(y(z))+'" y2="'+p(y(z))+'" stroke="#e0e7eb"/><text x="'+(L-8)+'" y="'+p(y(z)+4)+'" text-anchor="end" font-size="14" fill="#314251">'+Math.round(z)+'</text>';}
@@ -4517,16 +4539,23 @@ function plotSpeed(){
   close();
   return parts.map(d=>'<path d="'+d+'" stroke="'+color+'" stroke-width="'+width+'" '+(dash?'stroke-dasharray="'+dash+'" ':'')+'stroke-linejoin="round" fill="none"/>').join('')+markers;
  }
- result+=trace('l','#111827','8 5',3,true)+trace('lp','#80613d','6 4',3,true)+trace('v','#087f91','',3.2,false);
+ // El techo excepcional se traza SOLAMENTE donde existen muestras
+ // registradas bajo activación manual. Nunca se extrapola a PKs/horas anteriores.
+ const samples50=data.filter(d=>d.modo50===true&&exists(d.lc)&&Number(d.lc)===50).length;
+ const active50=a?.modo50_0831?.active===true;
+ result+=trace('l','#111827','8 5',3,true)+trace('lp','#80613d','6 4',3,true);
+ result+=trace('lc','#d97706','10 6',4,true)+trace('v','#087f91','',3.2,false);
  result+='<text x="10" y="23" font-size="13" fill="#314251">km/h</text>'+
  '<path d="M92,19 H130" stroke="#087f91" stroke-width="3.2"/><text x="137" y="24" font-size="14" fill="#087f91">GPS</text>'+
  '<path d="M213,19 H257" stroke="#111827" stroke-width="3" stroke-dasharray="8 5"/><text x="265" y="24" font-size="14" fill="#111827">H21 permanente</text>'+
  '<path d="M440,19 H486" stroke="#80613d" stroke-width="3" stroke-dasharray="6 4"/><text x="493" y="24" font-size="14" fill="#80613d">PDF provisorio</text>'+
- '<text x="80" y="46" font-size="13" fill="#6b7280">Gris claro = intervalo sin lecturas GPS (no se interpolan datos)</text>';
+ (samples50||active50?'<path d="M710,19 H757" stroke="#d97706" stroke-width="4" stroke-dasharray="10 6"/><text x="764" y="24" font-size="14" font-weight="700" fill="#b45309">50 km/h · orden</text>':'')+
+ '<text x="80" y="46" font-size="13" fill="#6b7280">Gris claro = intervalo sin lecturas GPS (no se interpolan datos)</text>'+
+ (active50&&samples50===0?'<text x="630" y="46" font-size="13" fill="#b45309">Modo 50 activo: esperando muestras</text>':'');
  svg.innerHTML=result;
  const eligible=data.filter(d=>Number.isFinite(d.gpsAccuracy)&&d.gpsAccuracy<=25&&Number.isFinite(d.pkAccuracy)&&d.pkAccuracy<=100).length;
  const provisional=data.filter(d=>exists(d.lp)).length; const evaluablesProvisorias=data.filter(d=>exists(d.lp)&&d.gpsAccuracy<=25&&d.pkAccuracy<=100).length;
- meta.textContent=a.tren+': '+data.length+' muestras GPS, '+eligible+' con precisión básica GPS/PK y '+provisional+' con techo provisorio documental ('+reconstruidas0773+' reconstruidos para gráfico desde boletín '+(boletinFecha0773||'no disponible')+'; '+evaluablesProvisorias+' con precisión básica GPS/PK). '+gaps+' interrupción(es) mayores de 25 s. Negro punteado: H21 permanente; marrón punteado: provisoria de boletín, solo donde constan lecturas aplicables. La vía y el PK deben comprobarse: el gráfico no certifica infracciones.';
+ meta.textContent=a.tren+': '+data.length+' muestras GPS, '+eligible+' con precisión básica GPS/PK y '+provisional+' con techo provisorio documental ('+reconstruidas0773+' reconstruidos para gráfico desde boletín '+(boletinFecha0773||'no disponible')+'; '+evaluablesProvisorias+' con precisión básica GPS/PK). '+gaps+' interrupción(es) mayores de 25 s. Negro punteado: H21 permanente; marrón punteado: provisoria de boletín. Naranja punteado: referencia de 50 km/h por orden manual ('+samples50+' lecturas en modo; '+(active50?'ACTIVA':'sin activación actual')+'). La vigencia, la vía y los segmentos PK deberán cotejarse con la disposición y la tabla oficial; no certifica infracciones.';
 }
 function plotMarch(){
  const svg=q('marchWide0756'),source=q('dMarchSvg0733'),note=q('marchText0756');

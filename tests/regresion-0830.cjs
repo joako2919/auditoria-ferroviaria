@@ -602,6 +602,51 @@ async function main(){
   check('Marcha ampliada: copia ambas curvas y números sin pérdida',
     marcha0839.mirrored===6&&marcha0839.colored);
 
+
+  // Orden excepcional de Transporte: referencia naranja punteada, no histórica ni inferida.
+  const orden50=await page.evaluate(()=>{
+    const gps=window.AuditoriaGPS0728,orig=gps.getActive,vel=window.AuditoriaVelocidades0835,
+      a={id:'SIM-MODO-50-GRAF',fecha:'2026-12-01',tren:'3101',state:'en_curso',direction:'asc',modo50_0831:{active:true,referencia:'ORDEN SIMULADA-50'}};
+    const k='auditoria_bn_0732_speed_history_'+a.id,prior=localStorage.getItem(k),base=1700000000000;
+    const samples=[
+      {t:base,v:32,lc:null,modo50:false,estado:'sin_cotejo',l:80,pkMeters:10100},
+      {t:base+5000,v:47,lc:50,modo50:true,estado:'dentro',l:null,le:50,pkMeters:10200},
+      {t:base+10000,v:51,lc:50,modo50:true,estado:'revisar',l:null,le:50,pkMeters:10300},
+      {t:base+15000,v:43,lc:null,modo50:false,estado:'sin_cotejo',l:80,pkMeters:10400}
+    ];
+    let out;
+    try{
+      gps.getActive=()=>a;
+      vel.draw(samples);
+      const small=document.getElementById('speedChart0732');
+      const orangeSmall=[...small.querySelectorAll('line[stroke="#d97706"]')].filter(x=>x.getAttribute('stroke-dasharray'));
+      localStorage.setItem(k,JSON.stringify(samples));
+      document.getElementById('graphsOpen0756').click();
+      const wide=document.getElementById('speedWide0756');
+      const orangeWide=[...wide.querySelectorAll('path[stroke="#d97706"]')].filter(x=>x.getAttribute('stroke-dasharray'));
+      const info=document.getElementById('speedText0756').textContent||'';
+      document.getElementById('close0756').click();
+      vel.draw(samples.map(x=>({...x,lc:null,modo50:false})));
+      const missingMode=small.querySelectorAll('line[stroke="#d97706"]').length===0;
+      a.modo50_0831.active=true;
+      vel.draw([]);
+      const beforeFirst=small.textContent.includes('50 km/h')&&small.textContent.includes('Sin lecturas GPS');
+      out={small:orangeSmall.length,wide:orangeWide.length,info,missingMode,beforeFirst,
+           colors:[...orangeWide].map(x=>x.getAttribute('stroke'))};
+    }finally{
+      gps.getActive=orig;
+      if(prior===null)localStorage.removeItem(k);else localStorage.setItem(k,prior);
+      vel.restore();
+    }
+    return out;
+  });
+  check('Orden 50: línea naranja punteada visible en gráfico GPS pequeño y ampliado',
+    orden50.small===1&&orden50.wide>=1&&orden50.colors.every(x=>x==='#d97706'));
+  check('Orden 50: referencia limitada al intervalo de muestras en modo y sin extrapolar a histórico',
+    orden50.info.includes('2 lecturas en modo')&&orden50.missingMode);
+  check('Orden 50: activación manual antes de primeras muestras se indica sin inventar PK',
+    orden50.beforeFirst);
+
   check('Sin excepciones JavaScript en navegador',errors.length===0);
   if(errors.length)console.error('PAGE ERRORS',errors.slice(0,5));
   await page.close();
