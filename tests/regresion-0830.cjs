@@ -463,6 +463,11 @@ async function main(){
     speed0835.svgText.includes('H21')&&speed0835.svgText.includes('Boletín')&&
     speed0835.svgText.includes('50 km/h')&&speed0835.svgText.includes('Límite efectivo'));
 
+  check('Velocidad GPS sin PK confiable se conserva sin cotejo',
+    source.includes('speedGraph0732(a,p,null,null,speed);')&&
+    source.includes('muestra conservada SIN cotejo documental.')&&
+    !source.includes('(!pos&&!modo50)||!Number.isFinite(p.time)'));
+
   check('Sin excepciones JavaScript en navegador',errors.length===0);
   if(errors.length)console.error('PAGE ERRORS',errors.slice(0,5));
   await page.close();
