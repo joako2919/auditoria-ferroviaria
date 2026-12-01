@@ -2423,7 +2423,7 @@ function dibujarVel0835(rows){
  if(report)report.textContent='Lecturas: '+summary.total+' · Dentro de referencia: '+summary.dentro+
   ' · Revisar: '+summary.revisar+' · Posibles superaciones: '+summary.superacion_posible+
   ' · Sin cotejo confiable: '+summary.sin_cotejo+' · Cortes GPS >20 s: '+summary.cortes+
-  ' · Modo 50 km/h: '+summary.modo50+'. Techo naranja punteado: solo muestras con modo activado por orden de Transporte; tramos PK pendientes de tabla oficial. No acredita infracciones ni cumplimiento.';
+  ' · Modo 50 km/h: '+summary.modo50+'. Marrón punteado: precaución provisoria de velocidad; naranja punteado: solo muestras con modo activado por orden de Transporte. Tramos PK pendientes de tabla oficial. No acredita infracciones ni cumplimiento.';
  if(!points.length){
   // La orden manual puede estar activa antes de recibir el primer dato GPS.
   // Mostrar una referencia sin inventar muestras, tiempos ni PK.
@@ -2481,8 +2481,8 @@ function dibujarVel0835(rows){
  const start=Number.isFinite(points[0].t)?formatTime(points[0].t):'—';
  const end=Number.isFinite(points.at(-1).t)?formatTime(points.at(-1).t):'—';
  // SVG usa puntos GPS, no une lecturas sin evidencia ni presenta tramos sin PK como certificados.
- svg.setAttribute('viewBox','0 0 680 230');
- svg.innerHTML='<rect width="680" height="230" fill="white"/>'+grid+
+ svg.setAttribute('viewBox','0 0 680 255');
+ svg.innerHTML='<rect width="680" height="255" fill="white"/>'+grid+
  reference('l','#111827','7 5')+reference('lp','#80613d','5 4')+
  reference('lc','#d97706','10 6')+reference('le','#64748b','3 3')+
  graphLines.join('')+dots+
@@ -2492,10 +2492,10 @@ function dibujarVel0835(rows){
  '<text x="234" y="186" font-size="11" fill="#c72c35">● posible exceso</text>'+
  '<text x="373" y="186" font-size="11" fill="#0b8196">● sin cotejo</text>'+
  '<text x="46" y="202" font-size="10" fill="#111827">- - H21</text>'+
- '<text x="114" y="202" font-size="10" fill="#80613d">- - Boletín</text>'+
- '<text x="208" y="202" font-size="10" fill="#d97706">- - 50 km/h (orden)</text>'+
- '<text x="307" y="202" font-size="10" fill="#64748b">- - Límite efectivo estimado</text>'+
- '<text x="468" y="218" font-size="10" fill="#475569">'+start+' a '+end+'</text>';
+ '<text x="114" y="202" font-size="10" fill="#80613d">- - Precaución provisoria de velocidad</text>'+
+ '<text x="46" y="220" font-size="10" fill="#d97706">- - 50 km/h (orden)</text>'+
+ '<text x="208" y="220" font-size="10" fill="#64748b">- - Límite efectivo estimado</text>'+
+ '<text x="468" y="242" font-size="10" fill="#475569">'+start+' a '+end+'</text>';
 }
 function speedGraph0732(a,p,pos,fixed,speed){
  const modo50=!!a?.modo50_0831?.active;
@@ -4548,14 +4548,14 @@ function plotSpeed(){
  result+='<text x="10" y="23" font-size="13" fill="#314251">km/h</text>'+
  '<path d="M92,19 H130" stroke="#087f91" stroke-width="3.2"/><text x="137" y="24" font-size="14" fill="#087f91">GPS</text>'+
  '<path d="M213,19 H257" stroke="#111827" stroke-width="3" stroke-dasharray="8 5"/><text x="265" y="24" font-size="14" fill="#111827">H21 permanente</text>'+
- '<path d="M440,19 H486" stroke="#80613d" stroke-width="3" stroke-dasharray="6 4"/><text x="493" y="24" font-size="14" fill="#80613d">PDF provisorio</text>'+
- (samples50||active50?'<path d="M710,19 H757" stroke="#d97706" stroke-width="4" stroke-dasharray="10 6"/><text x="764" y="24" font-size="14" font-weight="700" fill="#b45309">50 km/h · orden</text>':'')+
+ '<path d="M440,19 H486" stroke="#80613d" stroke-width="3" stroke-dasharray="6 4"/><text x="493" y="24" font-size="14" fill="#80613d">Precaución provisoria de velocidad</text>'+
+ (samples50||active50?'<path d="M785,19 H832" stroke="#d97706" stroke-width="4" stroke-dasharray="10 6"/><text x="840" y="24" font-size="14" font-weight="700" fill="#b45309">50 km/h · orden</text>':'')+
  '<text x="80" y="46" font-size="13" fill="#6b7280">Gris claro = intervalo sin lecturas GPS (no se interpolan datos)</text>'+
  (active50&&samples50===0?'<text x="630" y="46" font-size="13" fill="#b45309">Modo 50 activo: esperando muestras</text>':'');
  svg.innerHTML=result;
  const eligible=data.filter(d=>Number.isFinite(d.gpsAccuracy)&&d.gpsAccuracy<=25&&Number.isFinite(d.pkAccuracy)&&d.pkAccuracy<=100).length;
  const provisional=data.filter(d=>exists(d.lp)).length; const evaluablesProvisorias=data.filter(d=>exists(d.lp)&&d.gpsAccuracy<=25&&d.pkAccuracy<=100).length;
- meta.textContent=a.tren+': '+data.length+' muestras GPS, '+eligible+' con precisión básica GPS/PK y '+provisional+' con techo provisorio documental ('+reconstruidas0773+' reconstruidos para gráfico desde boletín '+(boletinFecha0773||'no disponible')+'; '+evaluablesProvisorias+' con precisión básica GPS/PK). '+gaps+' interrupción(es) mayores de 25 s. Negro punteado: H21 permanente; marrón punteado: provisoria de boletín. Naranja punteado: referencia de 50 km/h por orden manual ('+samples50+' lecturas en modo; '+(active50?'ACTIVA':'sin activación actual')+'). La vigencia, la vía y los segmentos PK deberán cotejarse con la disposición y la tabla oficial; no certifica infracciones.';
+ meta.textContent=a.tren+': '+data.length+' muestras GPS, '+eligible+' con precisión básica GPS/PK y '+provisional+' con techo provisorio documental ('+reconstruidas0773+' reconstruidos para gráfico desde boletín '+(boletinFecha0773||'no disponible')+'; '+evaluablesProvisorias+' con precisión básica GPS/PK). '+gaps+' interrupción(es) mayores de 25 s. Negro punteado: H21 permanente; marrón punteado: precaución provisoria de velocidad. Naranja punteado: referencia de 50 km/h por orden manual ('+samples50+' lecturas en modo; '+(active50?'ACTIVA':'sin activación actual')+'). La vigencia, la vía y los segmentos PK deberán cotejarse con la disposición y la tabla oficial; no certifica infracciones.';
 }
 function plotMarch(){
  const svg=q('marchWide0756'),source=q('dMarchSvg0733'),note=q('marchText0756');
@@ -4586,7 +4586,7 @@ function mountGraph(){
  '<p>Panel visual del servicio. Deslizá lateralmente para ver todas las marcas. Los huecos GPS no se rellenan.</p>'+
  '<section class="graphItem0756"><h3>Marcha y H-21</h3><div class="graphX0756"><svg id="marchWide0756" viewBox="0 0 780 470"></svg></div><p id="marchText0756"></p></section>'+
  '<section class="graphItem0756"><h3>Velocidad GPS y límites documentales</h3><div class="graphX0756"><svg id="speedWide0756" viewBox="0 0 1050 420"></svg></div><p id="speedText0756"></p></section>'+
- '<section class="graphItem0756"><h3>Techo provisorio por PK · referencia documental</h3><div class="graphX0756"><svg id="techoPkWide0778" viewBox="0 0 960 340" role="img" aria-label="Topes de velocidad documental por kilometraje ferroviario"></svg></div><p id="techoPkWideNota0778">Sin cotejo operativo: la ubicación GPS/PK es estimada.</p></section>'+ 
+ '<section class="graphItem0756"><h3>Precauciones provisorias de velocidad por PK · referencia documental</h3><div class="graphX0756"><svg id="techoPkWide0778" viewBox="0 0 960 340" role="img" aria-label="Topes de velocidad documental por kilometraje ferroviario"></svg></div><p id="techoPkWideNota0778">Sin cotejo operativo: la ubicación GPS/PK es estimada.</p></section>'+ 
  '<section class="graphItem0756"><h3>Horas y diferencias: minutos:segundos</h3><p id="timesText0756"></p><div class="graphX0756"><table><thead><tr><th>Estación</th><th>Evento estimado</th><th>H-21</th><th>GPS</th><th>Dif. m:ss</th></tr></thead><tbody id="times0756"></tbody></table></div></section>';
  document.body.appendChild(shell);
  q('close0756').onclick=()=>{shell.hidden=true;full=false;document.body.style.overflow=''};
@@ -5651,7 +5651,7 @@ function mount(){
  if(graph&&!q('techoPkSmall0778')){
   const wrapper=document.createElement('div');wrapper.id='techoPkCard0778';
   wrapper.style.cssText='border:1px solid #d1dde3;border-radius:12px;padding:8px;margin-top:12px;background:white;overflow:auto';
-  wrapper.innerHTML='<b>Techo provisorio según boletín · por PK</b><p style="margin:4px 0;font-size:12px">Vista general adaptada al celular. Para leer cada PK, abrir Gráficos ampliados.</p><svg id="techoPkSmall0778" viewBox="0 0 960 340" style="display:block;width:100%;max-width:100%;height:auto;min-width:0" role="img" aria-label="Vista general de rangos documentales por PK"></svg><p id="techoPkSmallNota0778" style="font-size:12px"></p>';
+  wrapper.innerHTML='<b>Precauciones provisorias de velocidad · por PK</b><p style="margin:4px 0;font-size:12px">Vista general adaptada al celular. Para leer cada PK, abrir Gráficos ampliados.</p><svg id="techoPkSmall0778" viewBox="0 0 960 340" style="display:block;width:100%;max-width:100%;height:auto;min-width:0" role="img" aria-label="Vista general de rangos documentales por PK"></svg><p id="techoPkSmallNota0778" style="font-size:12px"></p>';
   graph.closest('details')?.after(wrapper);
  }
  draw();

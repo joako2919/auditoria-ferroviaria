@@ -647,6 +647,8 @@ async function main(){
   check('Orden 50: activación manual antes de primeras muestras se indica sin inventar PK',
     orden50.beforeFirst);
 
+  check('Gráfico grande: precaución provisoria de velocidad identificada', source.includes('Precaución provisoria de velocidad</text>')&&!source.includes('>PDF provisorio</text>'));
+  check('Gráfico pequeño: precaución provisoria y 50 km/h diferenciados', source.includes('> - - Precaución provisoria de velocidad</text>')&&source.includes('x="46" y="220" font-size="10" fill="#d97706"')&&source.includes("svg.setAttribute('viewBox','0 0 680 255')"));
   check('Sin excepciones JavaScript en navegador',errors.length===0);
   if(errors.length)console.error('PAGE ERRORS',errors.slice(0,5));
   await page.close();
