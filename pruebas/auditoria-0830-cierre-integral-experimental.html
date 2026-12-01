@@ -3792,7 +3792,7 @@ setInterval(()=>{
     [['compared','Movimientos comparados con H21'],['stations','Estaciones observadas'],['stops','Detenciones extraordinarias'],['notes','Novedades'],['gpsLoss','Interrupciones GPS'],['networkLoss','Interrupciones de red'],['signOK','Carteles correctos constatados'],['signBad','Carteles con anomalías'],['signMiss','Carteles faltantes'],['signUnseen','Carteles no observados'],['signNoControl','Sin control visual / verificar'],['unverified','Movimientos sin comparación H21']].forEach(([k,t])=>makeTile(grid,k,t));
     const caption=document.createElement('p');caption.className='small';caption.textContent='Distribución de horarios reales frente al H21 · movimientos cotejables';
     const colors=document.createElement('div');colors.style.cssText='display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:9px 0';
-    for(const [k,color] of [['celeste','#159ad1'],['verde','#21864a'],['amarillo','#c9a227'],['naranja','#e87922'],['rojo','#d32626'],['violeta','#7e22ce']]){
+    for(const [k,color] of [['celeste','#159ad1'],['verde','#21864a'],['naranja','#e87922'],['rojo','#d32626'],['violeta','#7e22ce']]){
       const cell=document.createElement('div');cell.style.cssText='border-left:5px solid '+color+';background:#f7f9fa;padding:7px;font-size:12px';
       const label=document.createElement('span');label.textContent=k+': ';
       const val=document.createElement('b');val.textContent='—';metric[k]=val;cell.append(label,val);colors.appendChild(cell);
@@ -3868,7 +3868,6 @@ setInterval(()=>{
     metric.signNoControl.textContent=String(signs.filter(x=>['no_controlado','sin_verificar'].includes(x.result)).length);
     const unchecked=moves.length-compared.length;
     metric.unverified.textContent=String(unchecked);
-    metric.amarillo.textContent=String(unchecked);
     Object.keys(colors).forEach(k=>metric[k].textContent=String(colors[k]));
     let seenViolet=[];try{seenViolet=JSON.parse(localStorage.getItem('audit_bn_violet_alerts_0763_'+a.id)||'[]');if(!Array.isArray(seenViolet))seenViolet=[]}catch(_){seenViolet=[]}
     const violetCount=seenViolet.filter(x=>x&&(!x.auditId||x.auditId===a.id)).length;
@@ -3879,7 +3878,7 @@ setInterval(()=>{
       'Carteles no observados: '+signs.filter(x=>x.result==='no_observado').length+' (NO acreditan ausencia física); sin control/sin verificar: '+signs.filter(x=>['no_controlado','sin_verificar'].includes(x.result)).length+'. ' +
       'Carteles antiguos sin vínculo a una auditoría: '+withoutLink+' (no contabilizados). '+
       'Señales: pendientes de control documentado. '+
-      'Amarillo: movimiento sin comparación H21, no constituye nivel de demora; un 0 indica ausencia de registros, no cumplimiento acreditado. Violeta: demora real >+5:00 y persistente en historial, superpuesta a rojo. ';
+      'Los movimientos sin comparación H21 se muestran como cobertura pendiente separada, sin color de demora; un 0 indica ausencia de registros, no cumplimiento acreditado. Violeta: alerta histórica registrada, diferenciada de las demoras del servicio. ';
     el('statsStorage0739').textContent=storedProblem||('Captura: '+count.gps+' períodos sin GPS ('+count.seconds+
       ' segundos cerrados), '+count.network+' sin red; '+count.open+' interrupción(es) GPS abierta(s).');
     const print=el('reportTech0739');
@@ -6316,7 +6315,7 @@ function snapshot(a,records,events,samples,violet){
   const d=r.diff;
   if(!Number.isFinite(d)||!r.planned){
    sinH21.push({estacion:String(r.station||'Estación sin identificar'),movimiento:String(r.move||'Movimiento sin identificar'),
-     horaReal:String(r.actual||'sin hora'),motivo:!r.planned?'No existe horario H21 de este tipo de movimiento en los datos cargados para el servicio':'No se pudo calcular una diferencia horaria válida'});
+     horaReal:String(r.actual||'sin hora'),motivo:!r.planned?'No se encontró horario H21 para este servicio, estación y tipo de movimiento en los datos cargados':'No se pudo calcular una diferencia horaria válida'});
    continue;
   }
   if(d<0)h21.celeste++;
