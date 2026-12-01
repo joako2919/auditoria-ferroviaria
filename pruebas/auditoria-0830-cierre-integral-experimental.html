@@ -2486,7 +2486,7 @@ function dibujarVel0835(rows){
 }
 function speedGraph0732(a,p,pos,fixed,speed){
  const modo50=!!a?.modo50_0831?.active;
- if(!a||!p||!Number.isFinite(speed)||(!pos&&!modo50)||!Number.isFinite(p.time))return;
+ if(!a||!p||!Number.isFinite(speed)||!Number.isFinite(p.time))return;
  const store='auditoria_bn_0732_speed_history_'+a.id;
  if(seriesAudit0732!==a.id){
   seriesAudit0732=a.id;
@@ -2660,7 +2660,12 @@ function evaluate(p,pos){
   recordModo50_0831(a,p,pos,speed);
   return;
  }
- if(!pos)return;
+ if(!pos){
+  // Guardar la velocidad GPS, pero sin inventar PK ni cotejo de límites.
+  speedGraph0732(a,p,null,null,speed);
+  q('speedCompare0732').textContent='Sin PK confiable: velocidad GPS '+(speed===null?'sin lectura':speed.toFixed(1)+' km/h')+'; muestra conservada SIN cotejo documental.';
+  return;
+ }
  if(!direction()){
   speedGraph0732(a,p,pos,null,speed);
   q('speedCompare0732').textContent='SIN COTEJO: falta sentido confiable de la auditoría. Muestras GPS conservadas.';
