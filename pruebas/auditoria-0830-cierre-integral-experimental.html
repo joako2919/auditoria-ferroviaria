@@ -7039,4 +7039,106 @@ window.AuditoriaTramosNotificados0836={add,close,list,parsePK:pk,render};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
 })();
 </script>
+
+<style id="novedadesPKVertical0839">
+#pkKmLista0839{max-height:260px;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:5px;padding:5px;border:1px solid #d1e0e6;border-radius:10px;background:#fafcfd}
+#pkKmLista0839 button{width:100%;text-align:left;font-size:15px;min-height:43px;padding:10px 12px;border:1px solid #d8e5ea;border-radius:8px;background:white;color:#164e63;font-weight:650}
+#pkKmLista0839 button:focus-visible{outline:3px solid #0e7490}
+#pkVertical0839,#pkGps0839{margin:8px 0;padding:10px;background:#f8fbfc;border:1px solid #d2e2e7;border-radius:10px}
+#pkVertical0839>summary{font-size:15px;font-weight:750;color:#145567;cursor:pointer;padding:4px}
+#pkFiltro0839{box-sizing:border-box;width:100%;margin:9px 0;font-size:16px;min-height:43px}
+#pkGps0839 button{background:#08748b;color:#fff;min-height:44px;border-radius:9px;font-size:15px}
+#pkEstado0839{font-size:13px;line-height:1.5;color:#285262;margin:8px 0 0}
+#novedadPK0820{margin-top:9px}
+#filtrarReferencias0764,#referenciasFiltradas0764,label[for="filtrarReferencias0764"]{display:none!important}
+@media print{#pkVertical0839,#pkGps0839{display:none!important}}
+</style>
+<script id="novedadesPKVertical0839">
+/* 0.8.3 · acceso vertical km 0–54 y localización GPS SOLO asistida para novedades.
+   No altera boletines, cartelería, auditorías anteriores ni registros hasta tocar Registrar. */
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const fmt=meters=>{const n=Math.max(0,Math.round(meters));return Math.floor(n/1000)+'/'+String(n%1000).padStart(3,'0')};
+function approximate(coords,stations){
+ if(!Array.isArray(stations)||stations.length<2)return null;
+ const rad=Math.PI/180;let best=null;
+ for(let i=0;i<stations.length-1;i++){
+  const a=stations[i],b=stations[i+1];
+  if(![a.lat,a.lon,a.pk,b.lat,b.lon,b.pk].every(Number.isFinite))continue;
+  const cos=Math.cos((a.lat+b.lat)*rad/2);
+  const dx=(b.lon-a.lon)*111194.9*cos,dy=(b.lat-a.lat)*111194.9;
+  const len2=dx*dx+dy*dy;if(len2<1)continue;
+  const gx=(coords.longitude-a.lon)*111194.9*cos,gy=(coords.latitude-a.lat)*111194.9;
+  const t=Math.max(0,Math.min(1,(gx*dx+gy*dy)/len2));
+  const off=Math.hypot(gx-t*dx,gy-t*dy);
+  if(!best||off<best.off)best={pk:a.pk+(b.pk-a.pk)*t,off,
+   uncertainty:Math.round(coords.accuracy+off+Math.min(500,0.065*Math.sqrt(len2))),
+   section:a.name+' – '+b.name};
+ }
+ return best&&best.off<=180?best:null;
+}
+function mount(){
+ const field=$('novLugar');if(!field||$('pkVertical0839'))return;
+ // El datalist nativo de Android genera una banda horizontal: queda reservado
+ // para los controles antiguos de detención, no para la novedad del inspector.
+ field.removeAttribute('list');field.setAttribute('autocomplete','off');
+ const bar=document.createElement('div');bar.id='pkGps0839';
+ const gps=document.createElement('button');gps.type='button';gps.textContent='⌖ Completar PK con GPS actual (aproximado)';
+ const status=document.createElement('p');status.id='pkEstado0839';status.setAttribute('role','status');
+ status.textContent='No se colocan PK automáticamente sin una lectura GPS actual. Podés usar el selector vertical o escribir la progresiva.';
+ bar.append(gps,status);
+ gps.addEventListener('click',()=>{
+  const a=window.AuditoriaGPS0728?.getActive?.();
+  if(!a||a.state!=='en_curso'){status.textContent='Para obtener el PK GPS iniciá una auditoría en curso. Podés seleccionar el PK manualmente.';return}
+  if(!navigator.geolocation){status.textContent='Este navegador no permite ubicación GPS. Usá los PK verticales.';return}
+  gps.disabled=true;status.textContent='Solicitando una lectura GPS actual; no se reutilizará una posición antigua…';
+  navigator.geolocation.getCurrentPosition(pos=>{
+   gps.disabled=false;
+   const c=pos.coords;
+   if(!Number.isFinite(c.accuracy)||c.accuracy>60){
+    status.textContent='GPS demasiado impreciso (±'+Math.round(c.accuracy||0)+' m). No se completó el PK; elegilo manualmente o intentá otra lectura.';return;
+   }
+   const result=approximate(c,window.AuditoriaGPS0728?.stations);
+   if(!result||result.uncertainty>500){
+    status.textContent='No fue posible estimar un PK con margen suficiente. No se completó el campo. Usá la lista vertical.';return;
+   }
+   field.value=fmt(result.pk)+' · PK aproximado GPS ±'+result.uncertainty+' m';
+   field.dispatchEvent(new Event('input',{bubbles:true}));
+   status.textContent='Ubicación sugerida '+fmt(result.pk)+' (incertidumbre ±'+result.uncertainty+' m), tramo '+result.section+'. Verificá la referencia antes de registrar. Podés corregir el texto.';
+  },err=>{
+   gps.disabled=false;
+   status.textContent='No se obtuvo GPS actual ('+(err?.message||'ubicación no disponible')+'). Podés seleccionar un PK en la lista vertical.';
+  },{enableHighAccuracy:true,maximumAge:0,timeout:12000});
+ });
+ const fold=document.createElement('details');fold.id='pkVertical0839';fold.open=true;
+ const title=document.createElement('summary');title.textContent='Elegir PK por kilómetro: lista VERTICAL del 0 al 54';
+ const filter=document.createElement('input');filter.id='pkFiltro0839';filter.type='search';filter.inputMode='numeric';
+ filter.placeholder='Filtrar kilómetro (ej.: 28)';filter.autocomplete='off';
+ const list=document.createElement('div');list.id='pkKmLista0839';
+ const hint=document.createElement('p');hint.className='small';
+ hint.textContent='Seleccioná el kilómetro; después ajustá los metros en el campo de ubicación. Elegir PK no genera una novedad hasta tocar Registrar.';
+ fold.append(title,filter,list,hint);
+ const render=()=>{
+  list.replaceChildren();const q=filter.value.trim().replace(/[^0-9]/g,'');
+  for(let km=0;km<=54;km++){
+   if(q&&String(km)!==q&&!String(km).startsWith(q))continue;
+   const button=document.createElement('button');button.type='button';
+   button.textContent='Km '+km+' · PK '+km+'/000';
+   button.addEventListener('click',()=>{
+    field.value=km+'/000';field.dispatchEvent(new Event('input',{bubbles:true}));
+    status.textContent='Elegiste PK '+km+'/000 manualmente. Corregí los metros si corresponde; el GPS no confirmó esta ubicación.';
+    fold.open=false;
+   });list.appendChild(button);
+  }
+  if(!list.childElementCount)list.textContent='No hay kilómetros que coincidan (rango 0–54).';
+ };
+ filter.addEventListener('input',render);render();
+ field.before(bar,fold);
+ const old=$('novedadPK0820');
+ if(old){old.open=false;const sum=old.querySelector('summary');if(sum)sum.textContent='Buscar estación o referencia de infraestructura (lista vertical)';}
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
+})();
+</script>
 </body></html>
