@@ -1763,7 +1763,23 @@ function renderList(){
  }).join('')||'Sin registros automáticos en la auditoría actual.';
 }
 function timetable(st){
- const rows=schedules076[active?.tren]||[];
+ // El servicio de auditoría fija régimen, sentido y tren al iniciarse.
+ // No utilizar un H21 global que puede cambiar al navegar por pestañas.
+ if(!active?.tren||!['asc','desc'].includes(active.direction)||!['habil','sabado','domingo'].includes(active.regimen))return null;
+ const group=active.regimen+'_'+active.direction;
+ let over=null;
+ try{over=typeof readH21Overrides0729==='function'?readH21Overrides0729()[group]?.[active.tren]:null}catch(_){}
+ const entry=over||((typeof H21_DB_0721!=='undefined'&&H21_DB_0721[group])?H21_DB_0721[group][active.tren]:null);
+ if(entry&&entry[0]==='P'&&Array.isArray(entry[2])&&typeof ST076!=='undefined'){
+  const coded=entry[2].find(row=>Array.isArray(row)&&norm(ST076[row[0]])===norm(st.name));
+  if(!coded)return null;
+  const h=String(coded[1]||'');
+  if(!/^\d{2}:\d{2}$/.test(h))return null;
+  const type=['partida','paso','llegada'][Number(coded[2])];
+  return type?{estacion:st.name,[type]:h+':00'}:null;
+ }
+ // Horario externo importado: usar solo el grupo validado y no extrapolar estaciones.
+ const rows=schedules076[active.tren]||[];
  return rows.find(e=>norm(e.estacion)===norm(st.name))||null;
 }
 function record(st,kind,p,quality){
@@ -2667,7 +2683,10 @@ function speedGraph0732(a,p,pos,fixed,speed){
  const record={t:p.time,v:Math.round(speed*10)/10,l:!modo50&&gpsOK&&pkDoc?permanent:null,
   lc:modo50||tramo50?50:null,lp:temporary,le:effective,modo50,tramo50:!!tramo50,
   estado,pk:pkt(pos?.pk),pkMeters:pkOK?Math.round(pos.pk):null,
-  gpsAccuracy:Math.round(p.accuracy),pkAccuracy:pkOK?Math.round(pos.accuracy):null,
+  gpsAccuracy:Math.round(p.accuracy),
+  // La incertidumbre calculada se conserva aunque exceda los 100 m de cotejo.
+  // pkMeters y estado siguen siendo NULL/sin_cotejo si PK no es suficientemente preciso.
+  pkAccuracy:pos&&pos.kind!=='PK MANUAL'&&Number.isFinite(pos.accuracy)?Math.round(pos.accuracy):null,
   rule:modo50?'MODO-50':tramo50?'TRAMO50-NOTIFICADO-'+tramo50.id:base?.id||'',referenciaTramo50:tramo50?.referencia||null};
  speedSeries0732.push(record);
  if(speedSeries0732.length>1300)speedSeries0732.splice(0,speedSeries0732.length-1300);
@@ -5572,6 +5591,21 @@ function status0778(message,level){
  }
  card.style.borderLeftColor=level==='warning'?'#b7791f':'#0b7181';
  card.textContent=message;
+ // El motivo por el que NO hay carteles debe verse también en la pestaña Velocidades.
+ let live=el('estadoCartelesVel0838');
+ if(!live){
+  const anchor=el('abrirBoletin0820')||el('provisional0730');
+  if(anchor?.parentNode){
+   live=document.createElement('div');live.id='estadoCartelesVel0838';
+   live.setAttribute('role','status');
+   live.style.cssText='border-left:4px solid #0b7181;background:#f6f9fb;padding:10px;margin:8px 0;border-radius:8px;font-size:14px;line-height:1.5';
+   anchor.parentNode.insertBefore(live,anchor);
+  }
+ }
+ if(live){
+  live.style.borderLeftColor=level==='warning'?'#b7791f':'#0b7181';
+  live.textContent=message;
+ }
 }
 function nextCandidate(a,fix,actual){
  const dir=resolveSentido0779(a).dir;if(!dir)return null;
@@ -5613,7 +5647,10 @@ function tick(){
  if(!fix||!Number.isFinite(fix.t)||Date.now()-fix.t>cfg.ageMs||!Number.isFinite(actual)||
     !Number.isFinite(fix.gpsAccuracy)||fix.gpsAccuracy>cfg.accuracy||
     !Number.isFinite(fix.pkAccuracy)){
-   hide();status0778('Carteles: esperando lectura GPS/PK reciente (últimos 12 s, GPS ≤25 m). No se puede ubicar el cartel. Usá control visual/manual.','warning');return;
+   hide();status0778('Carteles: falta una lectura reciente con PK e incertidumbre conservada (12 s, GPS ≤25 m). Control manual disponible.','warning');return;
+ }
+ if(fix.pkAccuracy>500){
+  hide();status0778('Carteles: PK demasiado impreciso (±'+Math.round(fix.pkAccuracy)+' m). Aviso automático suspendido; no se infiere presencia ni ausencia.','warning');return;
  }
  const sgn=sense.dir==='desc'?-1:1;
  if(Number.isFinite(lastPk)&&Math.abs(actual-lastPk)>300){
