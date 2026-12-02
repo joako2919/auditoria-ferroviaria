@@ -460,6 +460,57 @@ async function main(){
     cartelesDinamicos.jump.oldHidden&&cartelesDinamicos.jump.badHidden&&cartelesDinamicos.jump.afterLost===0);
 
 
+  // Issue #14: no ocultar acciones con PK incierto; conservar la cola por auditoría.
+  const pkImpreciso0837=await page.evaluate(()=>{
+    const api=window.AuditoriaCarteles0776,gps=window.AuditoriaGPS0728;
+    const original={getActive:gps.getActive,list:window.restrictionList076,
+      bulletin:window.vigente080,verified:window.AuditoriaCotejo0820.verificado};
+    const a={id:'SIM-0837-PK-230',state:'en_curso',tren:'3101',fecha:'2026-12-01',direction:'asc'};
+    const key='auditoria_bn_0837_carteles_pendientes_'+a.id;
+    const oldLocal=localStorage.getItem(key),oldRows=records076.slice();
+    try{
+      gps.getActive=()=>a;
+      window.vigente080=()=>({fecha:'01/12/2026',archivo:'sintetico.pdf'});
+      window.AuditoriaCotejo0820.verificado=()=>true;
+      window.restrictionList076=()=>[{_fuente:'PDF 01/12/2026',
+        _documentoId:'PDF-SINTETICO',inicio:'11/000',fin:'12/000',
+        velocidad:40,via:'ascendente'}];
+      localStorage.setItem('auditoria_bn_0732_speed_history_'+a.id,
+        JSON.stringify([{t:Date.now(),pk:'10/200',v:35,gpsAccuracy:4,pkAccuracy:230}]));
+      api.tick();
+      const actions=document.getElementById('alertaAcciones0776');
+      const available=!document.getElementById('alertaCartel0776').hidden&&!actions.hidden;
+      const warning=document.getElementById('alertaTexto0776').textContent.includes('PK ±230 m');
+      const queued=api.pruebas0837.pendientes();
+      const persisted=JSON.parse(localStorage.getItem(key)||'[]');
+      const same=queued.length===1&&persisted.length===1&&
+        queued[0].audit.id===a.id&&persisted[0].type==='aviso';
+      document.getElementById('alertaVolver0837').click();
+      api.pruebas0837.abrir(queued[0].key);
+      const reopened=!actions.hidden&&
+        document.getElementById('alertaTitulo0776').textContent.includes('PENDIENTE');
+      document.querySelector('#alertaCartel0776 button[data-v="no_controlado"]').click();
+      document.getElementById('alertaGuardar0776').click();
+      const records=records076.filter(x=>x.auditId===a.id&&x.kind==='cartel076');
+      return {available,warning,same,reopened,saved:records.length===1&&
+        records[0].resultadoVisual0776==='no_controlado'&&records[0].respuestaHumana0837===true,
+        notDuplicated:api.pruebas0837.pendientes().length===0};
+    } finally {
+      gps.getActive=original.getActive;window.restrictionList076=original.list;
+      window.vigente080=original.bulletin;window.AuditoriaCotejo0820.verificado=original.verified;
+      records076.splice(0,records076.length,...oldRows);
+      localStorage.removeItem('auditoria_bn_0732_speed_history_'+a.id);
+      if(oldLocal===null)localStorage.removeItem(key);else localStorage.setItem(key,oldLocal);
+      document.getElementById('alertaCartel0776').hidden=true;
+    }
+  });
+  check('Carteles PK ±230 m: se habilitan los tres botones y advierte incertidumbre',
+    pkImpreciso0837.available&&pkImpreciso0837.warning);
+  check('Carteles PK incierto: pendiente persistido y recuperable para revisión',
+    pkImpreciso0837.same&&pkImpreciso0837.reopened);
+  check('Carteles PK incierto: no controlado requiere acción humana y se guarda una sola vez',
+    pkImpreciso0837.saved&&pkImpreciso0837.notDuplicated);
+
   // Clasificación de velocidad y continuidad visual sin falsas inferencias.
   const speed0835=await page.evaluate(()=>{
     const api=window.AuditoriaVelocidades0835;
