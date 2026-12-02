@@ -5502,6 +5502,67 @@ const key=(a,r,t)=>[a.id,r._documentoId||r._fuente,r.inicio||r.pk,r.fin,r.veloci
 const inStore=(a,k)=>typeof records076!=='undefined'&&records076.some(x=>x.kind==='cartel076'&&x.auditId===a.id&&x.controlKey0776===k);
 let shown='',selected='',lastAudit='',lastPk=NaN;
 const pendientes=new Map();
+/* 0.8.3 corrección 02/12: cola local por auditoría; jamás cerrar sin respuesta humana. */
+let controlFijado0837='';
+const clavePendientes0837=a=>'auditoria_bn_0837_carteles_pendientes_'+String(a.id);
+function guardarPendientes0837(){
+ const a=window.AuditoriaGPS0728?.getActive?.();if(!a?.id)return;
+ try{
+  const rows=[...pendientes.values()].filter(c=>c.audit.id===a.id).slice(-150).map(c=>({
+   audit:{id:c.audit.id,tren:c.audit.tren,fecha:c.audit.fecha,direction:c.audit.direction},
+   r:{_fuente:c.r._fuente,_documentoId:c.r._documentoId,inicio:c.r.inicio,pk:c.r.pk,fin:c.r.fin,
+      velocidad:c.r.velocidad,via:c.r.via,sentido:c.r.sentido,direccion:c.r.direccion},
+   fix:{pk:c.fix?.pk,gpsAccuracy:c.fix?.gpsAccuracy,pkAccuracy:c.fix?.pkAccuracy,t:c.fix?.t},
+   actual:c.actual,target:c.target,type:c.type,dist:c.dist,key:c.key,impreciso:c.impreciso,
+   creadoEn0837:c.creadoEn0837||Date.now()
+  }));
+  localStorage.setItem(clavePendientes0837(a),JSON.stringify(rows));
+ }catch(e){status0778('No se pudieron guardar los controles pendientes. Verificá el almacenamiento local.','warning')}
+}
+function recuperarPendientes0837(a){
+ pendientes.clear();
+ try{
+  const rows=JSON.parse(localStorage.getItem(clavePendientes0837(a))||'[]');
+  if(!Array.isArray(rows))return;
+  rows.forEach(c=>{
+   if(c&&c.audit?.id===a.id&&typeof c.key==='string'&&c.r&&['aviso','inicio','fin'].includes(c.type)&&!inStore(a,c.key))
+    pendientes.set(c.key,c);
+  });
+ }catch(_){status0778('La cola local de carteles no se pudo leer. Revisá tu respaldo.','warning')}
+}
+function recordarPendiente0837(c){
+ if(pendientes.has(c.key)||inStore(c.audit,c.key))return;
+ pendientes.set(c.key,{...c,creadoEn0837:Date.now()});
+ guardarPendientes0837();
+}
+function verPendientes0837(){
+ const box=el('cartelesPendientes0837'),rows=el('cartelesPendientesLista0837');
+ if(!box||!rows)return;
+ const a=window.AuditoriaGPS0728?.getActive?.();
+ const list=[...pendientes.values()].filter(c=>a?.id===c.audit.id&&!inStore(a,c.key)).reverse();
+ box.hidden=!list.length;el('cartelesPendientesCuenta0837').textContent=String(list.length);
+ rows.replaceChildren();
+ list.slice(0,20).forEach(c=>{
+  const b=document.createElement('button');b.type='button';b.className='light';
+  b.style.cssText='width:100%;text-align:left;margin:4px 0;min-height:42px';
+  b.textContent='Revisar '+c.type.toUpperCase()+' · cartel PK '+fmt(c.target)+' · '+c.r.velocidad+' km/h';
+  b.addEventListener('click',()=>abrirPendiente0837(c.key));rows.appendChild(b);
+ });
+}
+function abrirPendiente0837(k){
+ const a=window.AuditoriaGPS0728?.getActive?.(),c=pendientes.get(k);
+ if(!a||a.state!=='en_curso'||c?.audit.id!==a.id||inStore(a,k))return;
+ controlFijado0837=k;selected='';shown=k;window.__cartelActual0776=c;
+ const node=el('alertaCartel0776');node.hidden=false;node.classList.add('grande0776');
+ el('alertaTitulo0776').textContent='CONTROL PENDIENTE: CARTEL '+c.type.toUpperCase();
+ el('alertaTexto0776').textContent='Cartel documental PK '+fmt(c.target)+
+  ' · boletín '+(c.r._fuente||'sin fuente')+' · '+c.r.velocidad+' km/h.'+
+  ' Anunciado con PK aproximado '+fmt(c.actual)+' (±'+Math.round(Number(c.fix?.pkAccuracy)||0)+
+  ' m). Respondé solo según lo que observaste. No se infiere presencia ni ausencia por GPS.';
+ el('alertaAcciones0776').hidden=false;el('alertaConfirm0776').hidden=true;
+ el('alertaVolver0837').hidden=false;
+}
+
 function ui(){
  if(el('alertaCartel0776'))return;
  // Mover solo el acordeón manual, nunca un ancestro de los botones GPS.
@@ -5514,12 +5575,18 @@ function ui(){
 
  const css=document.createElement('style');css.id='alertaCartel0776Css';css.textContent=
  '#ensayoStatus0775{display:none!important}#alertaCartel0776[hidden]{display:none!important}#alertaCartel0776{position:fixed;z-index:99980;left:10px;right:10px;bottom:12px;max-width:560px;margin:auto;box-shadow:0 9px 32px #0005;border-radius:14px;border:2px solid #177489;background:white;padding:12px;font:15px system-ui;max-height:85dvh;overflow:auto}'+
- '#alertaCartel0776.grande0776{bottom:auto;top:50%;transform:translateY(-50%);border:3px solid #b51220;padding:18px}#alertaCartel0776 h2{font:800 19px system-ui;margin:0 0 8px;color:#222}#alertaCartel0776 .info0776{line-height:1.45;margin-bottom:10px}#alertaCartel0776 [hidden]{display:none!important}#alertaCartel0776 .acciones0776{display:flex;gap:8px;flex-wrap:wrap}#alertaCartel0776 button{flex:1;min-width:120px}#alertaCartel0776 button[data-v="visto"]{background:#197a40}#alertaCartel0776 button[data-v="no_visto"]{background:#a61b2a}#alertaCartel0776 button[data-v="no_controlado"]{background:#374151}';
+ '#alertaCartel0776.grande0776{bottom:auto;top:50%;transform:translateY(-50%);border:3px solid #b51220;padding:18px}#alertaCartel0776 h2{font:800 19px system-ui;margin:0 0 8px;color:#222}#alertaCartel0776 .info0776{line-height:1.45;margin-bottom:10px}#alertaCartel0776 [hidden]{display:none!important}#alertaCartel0776 .acciones0776{display:flex;gap:8px;flex-wrap:wrap}#alertaCartel0776 button{flex:1;min-width:120px}#alertaCartel0776 button[data-v="visto"]{background:#197a40}#alertaCartel0776 button[data-v="no_visto"]{background:#a61b2a}#alertaCartel0776 button[data-v="no_controlado"]{background:#374151}'+
+ '#cartelesPendientes0837{position:fixed;right:10px;top:64px;z-index:99979;max-width:min(350px,90vw);padding:8px;border:2px solid #a35b16;border-radius:10px;background:#fff9ec;box-shadow:0 4px 14px #0003;font:14px system-ui}'+
+ '#cartelesPendientes0837[hidden]{display:none!important}#cartelesPendientes0837 summary{cursor:pointer;font-weight:800}';
  document.head.appendChild(css);
  const node=document.createElement('aside');node.id='alertaCartel0776';node.hidden=true;node.setAttribute('role','status');
- node.innerHTML='<h2 id="alertaTitulo0776">Próximo cartel</h2><div id="alertaTexto0776" class="info0776"></div><div class="acciones0776" id="alertaAcciones0776" hidden><button type="button" data-v="visto">✓ Lo vi</button><button type="button" data-v="no_visto">✕ No lo vi</button><button type="button" data-v="no_controlado">No pude controlarlo</button></div><div id="alertaConfirm0776" hidden><p id="alertaSeleccion0776"></p><div class="acciones0776"><button type="button" id="alertaGuardar0776">Confirmar</button><button type="button" class="light" id="alertaCambiar0776">Cambiar</button></div></div>';
+ node.innerHTML='<h2 id="alertaTitulo0776">Próximo cartel</h2><div id="alertaTexto0776" class="info0776"></div><div class="acciones0776" id="alertaAcciones0776" hidden><button type="button" data-v="visto">✓ Lo vi</button><button type="button" data-v="no_visto">✕ No lo vi</button><button type="button" data-v="no_controlado">No pude controlarlo</button></div><div id="alertaConfirm0776" hidden><p id="alertaSeleccion0776"></p><div class="acciones0776"><button type="button" id="alertaGuardar0776">Confirmar</button><button type="button" class="light" id="alertaCambiar0776">Cambiar</button></div></div><button type="button" class="light" id="alertaVolver0837" hidden>Ahora no · dejar pendiente</button>';
  document.body.appendChild(node);
- node.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>{selected=b.dataset.v;el('alertaAcciones0776').hidden=true;el('alertaConfirm0776').hidden=false;el('alertaSeleccion0776').textContent={'visto':'Cartel observado: presente','no_visto':'Cartel no observado: requiere cotejo','no_controlado':'No fue posible controlar el cartel'}[selected];}));
+ const queue=document.createElement('aside');queue.id='cartelesPendientes0837';queue.hidden=true;
+ queue.innerHTML='<details><summary>Carteles pendientes (<span id="cartelesPendientesCuenta0837">0</span>)</summary><div id="cartelesPendientesLista0837"></div></details>';
+ document.body.appendChild(queue);
+ el('alertaVolver0837').onclick=()=>{controlFijado0837='';selected='';hide();verPendientes0837();};
+ node.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>{controlFijado0837=window.__cartelActual0776?.key||'';selected=b.dataset.v;el('alertaAcciones0776').hidden=true;el('alertaConfirm0776').hidden=false;el('alertaSeleccion0776').textContent={'visto':'Cartel observado: presente','no_visto':'Cartel no observado: requiere cotejo','no_controlado':'No fue posible controlar el cartel'}[selected];}));
  el('alertaCambiar0776').onclick=()=>{selected='';el('alertaAcciones0776').hidden=false;el('alertaConfirm0776').hidden=true;};
  el('alertaGuardar0776').onclick=()=>{if(window.__cartelActual0776&&selected)save(window.__cartelActual0776,selected);};
 }
@@ -5528,16 +5595,21 @@ function save(c,result){
  if(!a||a.id!==c.audit.id||a.state!=='en_curso'||inStore(a,c.key))return;
  const sense=resolveSentido0779(a);
  if(!sense.dir||direction(c.r?.via||c.r?.sentido||c.r?.direccion)!==sense.dir)return;
- const label={visto:'correcto',no_visto:'no_observado',no_controlado:'no_controlado',sin_verificar:'sin_verificar'}[result];
+ const label={visto:'correcto',no_visto:'no_observado',no_controlado:'no_controlado'}[result];
  if(!label)return;
  const rec={kind:'cartel076',train:a.tren,auditId:a.id,fechaAuditoriaH21:a.fecha,sentido:a.direction,
   boletinOrigen:c.r._fuente||'PDF',velocidadDocumental:Number(c.r.velocidad),sign:c.type,
-  result:label,note:result==='no_controlado'?'Inspector no pudo efectuar control visual':result==='no_visto'?'Cartel no observado; no acredita ausencia física':result==='sin_verificar'?'Cerrado automáticamente sin respuesta':'Inspector confirmó presencia visual',
+  result:label,note:result==='no_controlado'?'Inspector no pudo efectuar control visual':result==='no_visto'?'Cartel no observado; no acredita ausencia física':'Inspector confirmó presencia visual',
   start:c.r.inicio||c.r.pk,end:c.r.fin,current:fmt(c.actual),pkTeorico:fmt(c.target),
   time:Date.now(),gps:{...c.fix},source:'gps_asistido_inspector_0776',
   status:result==='visto'?'observado_inspector_pendiente_cotejo':'sin_confirmacion_de_presencia',
-  controlKey0776:c.key,pkAccuracyMeters:c.fix.pkAccuracy,resultadoVisual0776:result};
- try{records076.push(rec);persist076();shown='';selected='';hide();}catch(e){
+  controlKey0776:c.key,pkAccuracyMeters:c.fix.pkAccuracy,resultadoVisual0776:result,
+  avisoDetectadoEn0837:c.creadoEn0837||null,respuestaHumana0837:true,respondidoEn0837:Date.now()};
+ try{
+  records076.push(rec);persist076();
+  pendientes.delete(c.key);guardarPendientes0837();controlFijado0837='';
+  shown='';selected='';hide();verPendientes0837();
+ }catch(e){
   try{records076.pop()}catch(_){}
   el('alertaTexto0776').textContent='No se pudo guardar el control. Usá el control manual. '+String(e?.message||e);
  }
@@ -5579,7 +5651,12 @@ function nextCandidate(a,fix,actual){
 function tick(){
  ui();const a=window.AuditoriaGPS0728?.getActive?.();
  if(!a||a.state!=='en_curso'){hide();shown='';pendientes.clear();status0778('GPS/carteles: sin auditoría activa. Iniciá una auditoría para evaluar avisos.','warning');return;}
- if(a.id!==lastAudit){shown='';lastAudit=a.id;lastPk=NaN;pendientes.clear();hide();}
+ if(a.id!==lastAudit){shown='';lastAudit=a.id;lastPk=NaN;controlFijado0837='';hide();recuperarPendientes0837(a);}
+ verPendientes0837();
+ if(controlFijado0837&&pendientes.has(controlFijado0837)){
+  if(window.__cartelActual0776?.key!==controlFijado0837)abrirPendiente0837(controlFijado0837);
+  return;
+ }
  const sense=resolveSentido0779(a);
  if(!sense.dir){hide();shown='';pendientes.clear();status0778('CARTELERÍA SUSPENDIDA: '+sense.reason,'warning');return;}
  if(el('direction076')?.value!==sense.dir)status0778('Sentido activo '+sense.dir+' fijado por auditoría '+a.tren+'; el selector general muestra otro sentido y NO modifica la auditoría.','warning');
@@ -5599,20 +5676,18 @@ function tick(){
  }
  const sgn=sense.dir==='desc'?-1:1;
  if(Number.isFinite(lastPk)&&Math.abs(actual-lastPk)>300){
-  hide();pendientes.clear();lastPk=actual;
+  hide();lastPk=actual;
   status0778('Carteles: salto de PK estimado >300 m. No se infiere recorrido ni presencia/ausencia de carteles durante el intervalo. Comprobá visualmente y esperá lecturas estables.','warning');
   return;
  }
+ let colaDepurada0837=false;
  for(const [id,prior] of pendientes){
-  if(prior.audit.id!==a.id||inStore(a,id)){pendientes.delete(id);continue;}
-  const remaining=(prior.target-actual)*sgn;
-  if(remaining< -cfg.cierre){
-   // Nunca inferir ausencia. Sólo archivar sin verificar si la localización es precisa.
-   if(fix.pkAccuracy<=cfg.pkAccuracy)save({...prior,actual,fix},'sin_verificar');
-   pendientes.delete(id);
-  }
+  if(prior.audit.id!==a.id||inStore(a,id)){pendientes.delete(id);colaDepurada0837=true;}
  }
+ if(colaDepurada0837){guardarPendientes0837();verPendientes0837();}
+ // El cruce del PK teórico NO cierra ni califica la observación humana.
  const chosen=nextCandidate(a,fix,actual);
+ if(chosen){recordarPendiente0837(chosen);verPendientes0837();}
  const quality=fix.pkAccuracy<=cfg.pkAccuracy?'PK con precisión suficiente para aviso asistido':'PK APROXIMADO ±'+Math.round(fix.pkAccuracy)+' m: ubicación del cartel NO confirmada';
  if(!chosen){
   hide();status0778('Carteles: '+quality+' · PK estimado '+fmt(actual)+' · sin cartel dentro de la banda de aviso. Los carteles se verifican visualmente.','warning');lastPk=actual;return;
@@ -5622,7 +5697,8 @@ function tick(){
  if(shown!==chosen.key){selected='';el('alertaConfirm0776').hidden=true;}
  pendientes.set(chosen.key,chosen);
  const node=el('alertaCartel0776');
- const big=chosen.dist<=cfg.grande&&!chosen.impreciso;
+ // PK incierto no bloquea la anotación del inspector: solo advierte sobre la aproximación.
+ const big=chosen.dist<=cfg.grande+Math.min(500,Math.max(0,fix.pkAccuracy));
  const firstBig=big&&(shown!==chosen.key||!node.classList.contains('grande0776'));
  shown=chosen.key;window.__cartelActual0776=chosen;
  node.hidden=false;node.classList.toggle('grande0776',big);
@@ -5631,13 +5707,16 @@ function tick(){
  el('alertaTexto0776').textContent=(chosen.dist>=0?'Distancia NOMINAL '+Math.round(chosen.dist)+' m.':'PK teórico NOMINAL superado '+Math.round(-chosen.dist)+' m.')+
  ' · Cartel PK '+fmt(chosen.target)+' · precaución '+fmt(meters(chosen.r.inicio||chosen.r.pk))+' a '+fmt(meters(chosen.r.fin))+
  ' · techo '+chosen.r.velocidad+' km/h. GPS ±'+Math.round(fix.gpsAccuracy)+' m; PK ±'+Math.round(fix.pkAccuracy)+' m.'+
- (chosen.impreciso?' ATENCIÓN: posición muy aproximada. NO presupone presencia o ausencia del cartel.':' Confirmá solamente lo observado.');
- el('alertaAcciones0776').hidden=!big||!!selected;
- el('alertaConfirm0776').hidden=!big||!selected;
+ (chosen.impreciso?' ATENCIÓN: posición muy aproximada. NO presupone presencia o ausencia del cartel.':' PK asistido; no verifica el cartel.')+
+ ' Elegí una respuesta SOLO después de mirar el cartel. Si no podés, dejalo pendiente.';
+ el('alertaAcciones0776').hidden=!!selected;
+ el('alertaConfirm0776').hidden=!selected;
+ el('alertaVolver0837').hidden=false;
  if(firstBig)try{window.AuditoriaAvisos0745?.emit?.('alerta')}catch(_){}
  lastPk=actual;
 }
-window.AuditoriaCarteles0776={config:cfg,meters,fmt,direction,key,nextCandidate,tick,resolveSentido0779};
+window.AuditoriaCarteles0776={config:cfg,meters,fmt,direction,key,nextCandidate,tick,resolveSentido0779,
+ pruebas0837:{pendientes:()=>[...pendientes.values()],abrir:abrirPendiente0837}};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{ui();tick();setInterval(tick,1200)},{once:true});
 else{ui();tick();setInterval(tick,1200);}
 })();
