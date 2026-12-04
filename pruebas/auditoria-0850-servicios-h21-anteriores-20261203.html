@@ -3419,7 +3419,7 @@ setInterval(()=>{
       return ap!==bp?(ap?-1:1):ap?(b.time-a.time||Number(b.option.value)-Number(a.option.value)):
        (a.time-b.time||Number(a.option.value)-Number(b.option.value));
     });
-   const signature=[date.value,start,mode,subset.map(x=>x.option.value).join(',')].join('|');
+   const signature=[date.value,start,mode,subset.filter(x=>x.time<now-10000).length,subset.map(x=>x.option.value).join(',')].join('|');
    if(signature!==previousFilterSignature){
     trains.replaceChildren(new Option(start?'Elegir tren H21 anterior o próximo…':'Primero elegí estación de inicio…',''));
     for(const x of subset){
